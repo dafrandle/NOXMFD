@@ -1090,7 +1090,7 @@ namespace NOXMFD
 
         // Rewired documents the instance GUID as available only on some input sources; a source that
         // can't supply one falls back to the weaker matches rather than breaking capture.
-        private static DeviceId Identity(Joystick j)
+        internal static DeviceId Identity(Joystick j)
         {
             string guid = string.Empty;
             try

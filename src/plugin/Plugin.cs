@@ -73,6 +73,9 @@ namespace NOXMFD
             InputLayerStore.LogInfo = msg => Log?.LogInfo(msg);
             InputLayerStore.Changed = Keybinds.LayersChanged;
             TryBind("Input layers", () => InputLayerStore.Load(Keybinds.CfgBinds));   // docs/input-layers.md — after Keybinds.Bind, whose .cfg entries it converts
+            CougarBindStore.ConfigDir = Paths.ConfigPath;                      // same BepInEx-free seam as RouteStore
+            CougarBindStore.LogWarning = msg => Log?.LogWarning(msg);
+            TryBind("Cougar frame bindings", CougarBindStore.Load);            // docs/cougar-mfd.md — OSB frame bindings persisted to disk
             TryBind("HUD presets", HudPresetStore.Load);                       // issue #50 follow-up — 5 numbered HUD-filter presets persisted to disk
             TryBind("HUD presets self-check", HudPresetStore.SelfCheck);        // docs/hud-presets.md — pure JSON round-trip, same reasoning as JsonLite above
             TryBind("TGT presets", TgtPresetStore.Load);                       // issue #78 — 5 numbered TGT-filter presets persisted to disk
