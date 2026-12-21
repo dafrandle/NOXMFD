@@ -2,15 +2,18 @@
 
 ## Status
 
-Branch `feature/cougar-mfd`. Stages 1-3 are in, checked in the `serve_web.py` harness only, not yet
-in game:
+Branch `feature/cougar-mfd`, on upstream 0.88.1 (Nuclear Option 0.35). Every stage is in and was
+checked in game on 0.84.0 (Nuclear Option 0.34); the frame binding and the TGT LIST have their own
+sections below. On 0.35 it passes `tools/ci-check.ps1` and the `serve_web.py` harness; the in-game
+re-check is under "Live-game verification".
 
 - `/cougar` (`src/web/shell/cougar/`): the rotated OSB ring, shell keys, rocker corners, full view
   and the three stacked splits, PIN/SWAP, SAVE/LOAD layouts (`shell: 'cougar'`), SOI, the profile
   picker, and the LYT card. `cougar-osb.js` holds the key map as data and `cougar-osb.test.js`
   pins it.
-- Profiles are kept in the browser (`localStorage`, `cougar-profile:<NAME>`), not on the game PC:
-  enough while the OSB bindings don't exist yet. Moving them to the plugin comes with Stage 5.
+- A profile's page arrangement and brightness/contrast are kept in the browser (`localStorage`,
+  `cougar-profile:<NAME>`); its frame bindings are on the game PC (`CougarBindStore`, BepInEx
+  config), per device.
 - SP1-SP3 are top-wide, 50/50, bottom-wide, as proposed.
 - WPN is this layout's own fork, `shell/cougar/wpn/cougar-wpn.html` (`pages/wpn` is unchanged).
   It lays itself out from its pane (`cougar-wpn-layout.js`, pinned by its test) instead of from
@@ -285,3 +288,12 @@ the duplication is the price of keeping the change additive.
 Stage 5 needs an in-game check that cannot run in the web harness: two identical frames bound and
 kept apart across a game restart and a USB replug, press/hold delivery to the right window, and
 binds surviving a NOXMFD update.
+
+On Nuclear Option 0.35 (Unity 6, NOXMFD 0.88.1), still to check in game:
+
+- Frame bindings made on 0.34 still find their devices: Rewired came with the engine update, and a
+  binding is keyed on the device's Rewired GUID and name. If one no longer matches, RE-PAIR on MAIN.
+- The TGT LIST's filters: the contact category and subtype (`c`/`k`) and the RWR ids still arrive.
+  The subtype names (`AAA`, `IR_SAM`, `R_SAM`, `RDR`) are the same in the 0.35 assembly.
+- ENG/FUEL against a live engine, since 0.88's avn.js passes the throttle readout through the paint
+  functions `cougar-eng.js` wraps.
