@@ -139,8 +139,11 @@
   // akf/, md/), laid out from a Cougar pane.
   // TGT is this layout's target LIST (tgt/): enemy contacts on the frame keys, locked from there. The
   // game's TARGET SELECTION page (the other layouts' TGT) is SEL, page id tgtsel.
+  // MAP is the F-35's without ?grips: that flag moves MAP's status bar clear of the F-35 portal's
+  // corner grip, and Cougar panes have none.
   const STOCK_TGT = LayoutPages.F35.tgt;
   const PAGES = Object.assign({}, LayoutPages.F35, {
+    map: LayoutPages.F35.map.replace(/([?&])grips(&|$)/, function (_, sep, next) { return next ? sep : ''; }),
     tgt: '/assets/shell/cougar/tgt/cougar-tgt-list.html',
     tgtsel: STOCK_TGT,
     lyt: '/lyt?cougar',
