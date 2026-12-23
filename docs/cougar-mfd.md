@@ -2,9 +2,9 @@
 
 ## Status
 
-Branch `feature/cougar-mfd`, on upstream 0.88.1 (Nuclear Option 0.35). Every stage is in and was
-checked in game on 0.84.0 (Nuclear Option 0.34); the frame binding and the TGT LIST have their own
-sections below. On 0.35 it passes `tools/ci-check.ps1` and the `serve_web.py` harness; the in-game
+Branch `feature/cougar-mfd`, on upstream 0.90.0 (Nuclear Option 0.35). Every stage is in and was
+checked in game on 0.84.0 (Nuclear Option 0.34) and flown on 0.88.1 (0.35.2); the frame binding
+and the TGT LIST have their own sections below. On 0.35 it passes `tools/ci-check.ps1` and the `serve_web.py` harness; the in-game
 re-check is under "Live-game verification".
 
 - `/cougar` (`src/web/shell/cougar/`): the rotated OSB ring, shell keys, rocker corners, full view
@@ -217,8 +217,8 @@ brightness/contrast stay in the browser.
   with BIND FRAME (the wizard, `cougar-wizard.js` over `cougar-wizard-model.js`) and RE-PAIR (one
   press on the frame that should drive this profile). Profiles and binding are full-view only: a
   split pane's MAIN says to go full screen instead, and splitting closes a wizard in progress.
-- In flight the frame follows the game's focus like any joystick: with KEY's "input when game
-  unfocused" off, a click in an MFD window stops the frame until the game is focused again. The
+- In flight the frame follows the game's focus like any joystick: with SET's UNFOCUSED
+  INPUT off, a click in an MFD window stops the frame until the game is focused again. The
   wizard says so.
 
 ## TGT: the target LIST, and SEL
@@ -289,10 +289,14 @@ Stage 5 needs an in-game check that cannot run in the web harness: two identical
 kept apart across a game restart and a USB replug, press/hold delivery to the right window, and
 binds surviving a NOXMFD update.
 
-On Nuclear Option 0.35 (Unity 6, NOXMFD 0.88.1), still to check in game:
+On NOXMFD 0.90.0, still to check in game:
 
-- Frame bindings made on 0.34 still find their devices: Rewired came with the engine update, and a
-  binding is keyed on the device's Rewired GUID and name. If one no longer matches, RE-PAIR on MAIN.
+- Frame bindings saved by an earlier build still find their devices (`DeviceId` supplies the GUID and
+  name now; the saved form is the same). If one doesn't match, RE-PAIR on MAIN.
+- Binding a frame key and capturing a bind on the KEY page still work one after the other: both read
+  Rewired directly and both lift the unfocused-input block while armed.
+- BDF and PAL show unit icons, and TGT LIST icons and WPN's weapon image appear when the page is
+  opened early in a mission (`retry-image.js`).
 - The TGT LIST's filters: the contact category and subtype (`c`/`k`) and the RWR ids still arrive.
   The subtype names (`AAA`, `IR_SAM`, `R_SAM`, `RDR`) are the same in the 0.35 assembly.
 - ENG/FUEL against a live engine, since 0.88's avn.js passes the throttle readout through the paint
