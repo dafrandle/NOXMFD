@@ -145,9 +145,21 @@
   // and the bearing circle's size range.
   const ENTRY_CHROME = 7, ENTRY_LINE = 13, ICON_H = 18, BRG_MIN = 12, BRG_MAX = 22, ROW_GAP = 4;
 
-  // What each unit's /icon gave: 'missing' once it has failed, so a rebuild (every frame) draws the
-  // square straight away instead of a fresh image that's blank until its request fails again.
-  const iconState = {};
+  // Each unit type's /icon: 'pending' | 'ok' | 'none'. Entries are rebuilt every frame, so a type is
+  // fetched once per page load, off to the side and with retryImage's retries (the mod captures icons
+  // over a mission's first scans); entries draw the square until it lands.
+  const iconState = Object.create(null);
+  function iconReady(type) {
+    if (!type) return false;
+    if (!iconState[type]) {
+      iconState[type] = 'pending';
+      const img = new Image();
+      img.onload = function () { iconState[type] = 'ok'; render(); };
+      retryImage(img, iconUrl(type), function () { iconState[type] = 'none'; });
+    }
+    return iconState[type] === 'ok';
+  }
+  function iconUrl(type) { return '/icon?type=' + encodeURIComponent(type); }
 
   // An entry, top to bottom: the unit's icon (a hollow square when there's none) when the entry has
   // room for it, its name, its range, and a circle whose radius points at its bearing relative to the
@@ -168,20 +180,11 @@
     if (showIcon) {
       iconBox = document.createElement('div');
       iconBox.className = 'tl-icon-box';
-      const noIcon = function () {
-        const sq = document.createElement('span');
-        sq.className = 'tl-noicon';
-        return sq;
-      };
-      if (iconState[c.name] === 'missing') iconBox.appendChild(noIcon());
-      else {
-        const icon = document.createElement('img');
-        icon.className = 'tl-icon';
-        icon.alt = '';
-        icon.onerror = function () { iconState[c.name] = 'missing'; icon.replaceWith(noIcon()); };
-        icon.src = '/icon?type=' + encodeURIComponent(c.name);
-        iconBox.appendChild(icon);
-      }
+      const ready = iconReady(c.name);
+      const icon = document.createElement(ready ? 'img' : 'span');
+      icon.className = ready ? 'tl-icon' : 'tl-noicon';
+      if (ready) { icon.alt = ''; icon.src = iconUrl(c.name); }
+      iconBox.appendChild(icon);
     }
 
     const name = document.createElement('div');

@@ -105,7 +105,7 @@
       if (state && state.live && state.live.bgInput === false) {
         const hint = document.createElement('div');
         hint.className = 'wizard-hint';
-        hint.textContent = 'In flight, the frame works only while the game window has focus. KEY: "input when game unfocused" lifts that.';
+        hint.textContent = 'In flight, the frame works only while the game window has focus. UNFOCUSED INPUT on the SET page lifts that.';
         panel.appendChild(hint);
       }
       panel.appendChild(row);

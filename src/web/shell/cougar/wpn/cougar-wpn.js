@@ -121,11 +121,11 @@ function renderImage() {
   if (sel !== imgKey) {
     imgKey = sel;
     imgEl.style.visibility = '';
-    imgEl.src = '/weapon?name=' + encodeURIComponent(sel);
+    retryImage(imgEl, '/weapon?name=' + encodeURIComponent(sel));
   }
 }
-imgEl.onerror = function () { imgEl.style.visibility = 'hidden'; };
-imgEl.onload  = function () { imgEl.style.visibility = ''; };
+imgEl.addEventListener('error', function () { imgEl.style.visibility = 'hidden'; });
+imgEl.addEventListener('load', function () { imgEl.style.visibility = ''; });
 
 // ── Countermeasures ────────────────────────────────────────────────────────────────
 function renderCm() {
