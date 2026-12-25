@@ -305,6 +305,13 @@ def _shell_page(fp):
     return html.replace("</head>", _RELOAD_WATCHER_SCRIPT + "</head>", 1).encode("utf-8")
 
 
+def _cougar_page():
+    """The COUGAR shell with tools/cougar-mock.js, which applies the commands only a game can carry
+    out to the mock telemetry. Without it, half of that layout's buttons do nothing here."""
+    mock = "<script>\n" + (REPO / "tools" / "cougar-mock.js").read_text(encoding="utf-8") + "\n</script>\n"
+    return _shell_page(WEB / "shell" / "cougar" / "cougar.html").replace(b"</head>", mock.encode("utf-8") + b"</head>", 1)
+
+
 def _detect_lan_ip():
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
@@ -1850,7 +1857,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         if path == '/f35':
             return self._send(_shell_page(WEB / 'shell' / 'f35' / 'f35.html'), 'text/html; charset=utf-8')
         if path == '/cougar':
-            return self._send(_shell_page(WEB / 'shell' / 'cougar' / 'cougar.html'), 'text/html; charset=utf-8')
+            return self._send(_cougar_page(), 'text/html; charset=utf-8')
         if path == '/__reload-token':
             return self._send(str(_reload_token()).encode('utf-8'), 'text/plain; charset=utf-8')
         if path == '/__preview-push':
