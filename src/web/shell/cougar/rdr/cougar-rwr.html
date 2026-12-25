@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>NO XMFD - RWR (COUGAR)</title>
+<!--
+  The COUGAR layout's RWR page (docs/cougar-mfd.md): pages/rwr's scope and pages/rwr/rwr.js unchanged.
+  cougar-rwr.js reports where each emitter is drawn (cougar-scope-link.js), and the shell writes the
+  names beside the dots, so the scope's own names are hidden. Messages are pages/rwr's, except that each
+  item of 'rwr' also has the unit's `id`, `tg` when it's locked, and `noid` when it can't be locked.
+-->
+<link rel="stylesheet" href="/assets/shared/font.css">
+<link rel="stylesheet" href="/assets/shared/theme.css">
+<link rel="stylesheet" href="/assets/pages/rwr/rwr.css">
+<style>.rwr-contacts text { display: none; }</style>
+</head>
+<body>
+  <div class="rwr-panel">
+    <svg class="rwr-scope" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <g fill="none" stroke="rgba(var(--no-pure-white-rgb),0.5)">
+        <circle cx="500" cy="500" r="460" stroke-width="4"/>
+        <circle cx="500" cy="500" r="304" stroke-width="2.5" stroke-dasharray="12 16"/>
+        <circle cx="500" cy="500" r="152" stroke-width="2.5" stroke-dasharray="10 16"/>
+        <line x1="500" y1="40"  x2="500" y2="78"  stroke-width="3"/>
+        <line x1="500" y1="922" x2="500" y2="960" stroke-width="3"/>
+        <line x1="40"  y1="500" x2="78"  y2="500" stroke-width="3"/>
+        <line x1="922" y1="500" x2="960" y2="500" stroke-width="3"/>
+      </g>
+      <polygon points="480,18 520,18 500,50" fill="rgba(var(--no-pure-white-rgb),0.6)"/>
+      <polygon points="500,460 475,548 500,528 525,548" fill="none" stroke="rgba(var(--no-pure-white-rgb),0.65)" stroke-width="4"/>
+      <g class="rwr-contacts" id="rwr-contacts"></g>
+      <g class="rwr-threats" id="rwr-threats"></g>
+    </svg>
+  </div>
+<script src="/assets/pages/keybinds/keybinds-keymap.js"></script>
+<script src="/assets/services/remote-keybinds.js"></script>
+<script src="/assets/pages/rwr/rwr.js"></script>
+<script src="/assets/shell/cougar/rdr/cougar-scope-link.js"></script>
+<script src="/assets/shell/cougar/rdr/cougar-rwr.js"></script>
+</body>
+</html>

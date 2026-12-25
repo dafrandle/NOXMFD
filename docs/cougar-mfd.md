@@ -2,26 +2,154 @@
 
 ## Status
 
-Branch `feature/cougar-mfd`, on upstream 0.90.0 (Nuclear Option 0.35). Every stage is in and was
-checked in game on 0.84.0 (Nuclear Option 0.34) and flown on 0.88.1 (0.35.2); the frame binding
-and the TGT LIST have their own sections below. On 0.35 it passes `tools/ci-check.ps1` and the `serve_web.py` harness; the in-game
-re-check is under "Live-game verification".
+Branch `feature/cougar-mfd`, on upstream 0.90.0 (Nuclear Option 0.35). The dashboards, the menu, the
+dialogues and TAC are built and pass `tools/ci-check.ps1` and the checks in the `serve_web.py` harness.
+None of them has been used in the game or on a real frame yet: see "Live-game verification".
 
-- `/cougar` (`src/web/shell/cougar/`): the rotated OSB ring, shell keys, rocker corners, full view
-  and the three stacked splits, PIN/SWAP, SAVE/LOAD layouts (`shell: 'cougar'`), SOI, the profile
-  picker, and the LYT card. `cougar-osb.js` holds the key map as data and `cougar-osb.test.js`
-  pins it.
-- A profile's page arrangement and brightness/contrast are kept in the browser (`localStorage`,
-  `cougar-profile:<NAME>`); its frame bindings are on the game PC (`CougarBindStore`, BepInEx
-  config), per device.
-- SP1-SP3 are top-wide, 50/50, bottom-wide, as proposed.
-- WPN is this layout's own fork, `shell/cougar/wpn/cougar-wpn.html` (`pages/wpn` is unchanged).
-  It lays itself out from its pane (`cougar-wpn-layout.js`, pinned by its test) instead of from
-  bezel geometry: two-line rows with the image from 280px of pane height, one-line rows with a
-  narrower image from 220px, two columns of three with no image below that, down to the 170px
-  small pane of a wide split. A row is its own select key (weapon.select). Selecting a weapon
-  from a frame button is Stage 4.
-- The AVN pages and AKF are forks too, for the same reason: in the short pane of a wide split the
+## Goal
+
+A third layout, beside CLASSIC and F-35, for players who mount the browser behind a physical button
+frame. Everything the player needs in flight is worked with the frame's buttons, on frames with
+different numbers of them. The mouse does the same things by pressing the labels.
+
+**CLASSIC and F-35 are not modified.** Every change is additive, so the work stays mergeable upstream:
+new files under `src/web/shell/cougar/`, the Cougar-only files in `src/plugin/`, and small additions to
+shared plumbing:
+
+- `TelemetryHttpRouter.cs`: a `/cougar` route (new web files are embedded by the existing glob).
+- `tools/serve_web.py`: the same route in the dev harness. It adds `tools/cougar-mock.js`, which applies the
+  commands only a game can carry out (locks, switches, weapons, the HUD, routes) to the mock telemetry.
+  The keyboard's letters and digits stand in for a frame's buttons there.
+  The other layouts' harness pages still drop those.
+- `pages/lyt/`: a COUGAR card, which navigates the top window to `/cougar` itself.
+- The telemetry frame's contact category (`c`: a, m, g, s, b) and subtype (`k`: TRUCK ... R_SAM, RDR, a
+  ship's or building's type), the RWR emitter's unit `id`, and the binding events (OSB binding).
+
+The Cougar shell does not write the shared `layout` sticky key the other two shells' head guards read. A
+Cougar window is reached by its own URL (see Profiles).
+
+## Hardware
+
+The reference frames, the Thrustmaster Cougar MFD and the WinWing MFD, are F-16 style: five buttons a
+side and four corner rockers. Each rocker half is an ordinary joystick button. Other frames have other
+counts, so a profile says how many buttons its frame has on each side, 4 to 12, whether it has rockers,
+and how far each side's labels are moved to line up with the buttons. The frames label the rockers differently (GAIN/SYM/BRT/CON on the Cougar), so this layout names
+them by location: **top-left, top-right, bottom-left, bottom-right**.
+
+Placement follows the Cougar, where each rocker sits at a corner of the window. WinWing's rockers sit
+slightly differently, so corner labels read a little off there.
+
+## The glass
+
+No bezel is drawn. Each label sits at the window's edge beside the button that presses it. Everything on
+the glass is one SVG that fills a window of any shape (`cougar-draw.js`). Its unit is a thousandth of the
+window's shorter side, in both directions, so a circle is round and text keeps its proportions; a wide
+window gives the pages more width.
+
+- Labels on the sides are written vertically on the dashboards, to leave the page more width.
+- A button's look says what it does: a box is the current choice, a line under or beside it is a switch
+  (green when on), blue opens another page, `▸` opens more buttons, and a red label must be held.
+- Something that fills while it's held acts only when it's full.
+- Colors come from `shared/colors.css`, so themes apply. The mixes this layout adds are `--cg-*` in
+  `cougar.css`.
+
+## The toolkit
+
+A page never names a button. It gives groups of functions in order of importance, each group with one or
+more forms (a pair of − and + buttons, or a button for every choice), and the toolkit fits them to the
+frame.
+
+| File (`shell/cougar/`) | What it does |
+|---|---|
+| `cougar-dash.js` | `Dash`, one part of the glass: fits the groups to the free buttons, draws the labels, the lines to contacts and the names beside them |
+| `cougar-menu.js`, `cougar-windows.js` | add the menu and the windows to `Dash` |
+| `cougar-screen.js` | the one or two parts, which part a button belongs to, PIN and SPLIT |
+| `cougar-views.js` | the pages shown and the saved views |
+| `cougar-pages.js`, `cougar-tac.js` | the dashboards |
+| `cougar-dialogues.js`, `cougar-setup.js` | the dialogues |
+| `cougar-live.js`, `cougar-status.js` | the telemetry, lists and commands they use, and the line under each name in the menu |
+| `cougar-frames.js` | the page frames and pictures under the drawing |
+| `cougar-profile.js`, `cougar-picker.js`, `cougar-host.js` | profiles, the first screen, and what needs the browser (files, typing, full screen) |
+| `cougar.js` | puts them together: presses, holds, the game's cursor, messages |
+
+How a page is fitted:
+
+1. Every group is placed in its smallest form, the most important first. If one has no room, the least
+   important groups become one button each, which opens the group as a short window (`▸`).
+2. Groups grow into larger forms while buttons are left.
+3. Groups marked optional come next, and links to other pages take what remains.
+
+MENU is on the first top button (the first bottom one in the lower part of a split), and SPLIT and PIN
+are on the middle of the right and left side. They keep their places on every page.
+
+Everything except `cougar.js`, `cougar-frames.js`' drawing, the picker and the host runs in Node.
+`cougar-screen.test.js` lays out every page, menu and dialogue on frames with 4 to 12 buttons a side,
+with and without rockers, in full view and in both parts of a split, and presses them at random.
+
+## Dashboards
+
+A dashboard is a page to watch, with the few controls it needs. MAP, TAC, FCR, HSD, RWR, TGP, WPN, ADI,
+HSI, ENG, FUEL, SYS, RTD, SPD, AKF, OBJ, MIS, PAL, BDF, DOC, and an extension's page.
+
+- **ADI, HSI, ENG, FUEL** have the buttons to each other in one row that has the same order on all four.
+- **FCR, HSD, RWR**: a line joins each contact to a button, which locks or unlocks it, and its name is
+  beside it. TARGET turns the lines off and NAMES the names, for a clearer picture. A contact keeps its
+  button for as long as it's on the scope. The page reports where its contacts are drawn
+  (`rdr/cougar-scope-link.js`).
+- **WPN** arms, steps through the weapons or picks one (when there are enough buttons), and changes the
+  mode. FLARES and JAMMER select the countermeasure and use it for as long as the button is held.
+- **OBJ** and **DOC** are drawn on the glass. OBJ folds and opens objectives, DOC zooms and moves.
+
+## The menu
+
+MENU covers the part it was opened from with every page and dialogue. Under each name is what that page
+would say first (faults, a lock on the player, the selected weapon). A small frame, or a part of a
+split, shows groups that open into their pages; a large one shows everything at once. In a split each
+part has its own menu, and FLIP, which trades the two pages. In the middle are the saved views.
+BACK names where it leads: the page under the menu, or the menu a group was opened from.
+
+**MAIN** is the menu as a page of its own. A new window starts on it, and so does a part that was split
+off, until a page is chosen there.
+
+## Dialogues
+
+A dialogue is something to work through: SEL, ROUTES, SQUAD, TD, INBOX, HUD, KEYS, LAYOUTS, THEMES, MAP
+CFG, TGP CFG, SETTINGS, EXTRAS, and MAP's REF. It opens as a window over the page, which stays visible
+around its edge, and it takes every button of the frame until it's closed, in a split too. Closing it
+leads back to where it was opened: the page, or the menu. Only LOAD in LAYOUTS and OPEN in EXTRAS
+change the page.
+
+- A list has buttons for its rows when they fit beside them, and the top-left rocker (or ▲ and ▼) moves
+  the picked row. The other side has what can be done with that row.
+- Anything hard to undo must be held for 0.8 s.
+- Names are written with the frame's buttons in two presses a letter, or typed on the keyboard. The name
+  that's there counts as selected: the first letter replaces it.
+- KEYS binds a key or a joystick button, finds a function by pressing its button, and edits layers.
+  While it waits for a key, `cougar-host.js` keeps that key from doing anything else.
+- Importing a route, a theme or a key layer isn't here. CLASSIC's pages do that, with a mouse. Exports
+  are browser downloads.
+
+## Pages, split and PIN
+
+- **SPLIT** gives the upper page 60% of the glass and the lower one 40%. The top row and the upper side
+  buttons belong to the upper part. FULL gives the part it's pressed in the whole glass. A layout saved
+  with another split opens as 60/40 with its larger page on top.
+- **PIN** steps through up to three saved views and the last one that isn't saved. The dots beside it
+  show which. Pressing it twice saves the view, and holding it for 0.8 s clears the one that's shown.
+- **Rockers** step what the page has to step (zoom, range, the selected row); their names are in the
+  corners. In full view the lower two are brightness and contrast, a filter on this window that the
+  profile keeps. Without rockers those are in LAYOUTS > THIS MFD.
+- **The game's cursor (SOI)**: each part is a surface. The focused one has an outline, up and down move
+  between its buttons, and a page with a cursor of its own gets it.
+
+## Page frames
+
+Pages that draw themselves in HTML run in an iframe in the rectangle the labels leave free, one iframe a
+page, kept when the split changes. MAP, TGP, RTD and SPD are the stock pages; the others are in
+`shell/cougar/` and run the stock page's script on their own markup. `cougar-page-scripts.test.js` checks
+that each loads everything that script needs.
+
+- The AVN pages and AKF are forks, because in the lower part of a split the
   stock pages shrink (ADI and HSI are portrait SVGs scaled to the pane's height; ENG stacks engine
   cards over a fuel band, each squeezed flat) or bottom out at their vmin floors (AKF).
   `shell/cougar/avn/`: ADI and HSI reuse their stock styles and math and move only the readouts —
@@ -59,13 +187,13 @@ re-check is under "Live-game verification".
   `shell/cougar/akf/` runs `pages/akf/akf.js`
   unchanged on its own markup and sizes its text from the pane (`cougar-akf-layout.js`); below 300px
   it drops the title row and folds the stats into one line.
-- The rest of the MD group (BDF, PAL, OBJ, MIS) runs the same way from `shell/cougar/md/`: each
+- BDF, PAL and MIS run the same way from `shell/cougar/md/`: each
   page's stock script on its own markup, one shared sizing rule (`cougar-md-layout.js`) and runner
   (`cougar-md.js`). Below 300px BDF/PAL put the faction and its stats on one line with one-line unit
-  cells, OBJ drops its title row and MIS puts its time and score lines side by side. A box whose
-  content still doesn't fit (BDF's forces, OBJ's list, MIS's description) scrolls by itself: a hold
+  cells, and MIS puts its time and score lines side by side. A box whose content still doesn't fit
+  (BDF's forces, MIS's description) scrolls by itself: a hold
   at the top, a slow glide, a hold at the bottom, back to the top. A wheel, touch or drag on it hands
-  it to the user for 8 s.
+  it to the user for 8 s, and so does a press on a SCROLL button.
 - FCR and HSD are forks in `shell/cougar/rdr/`, both on one runtime (`cougar-scope.js`): the stock
   page script unchanged, its SVG cropped to the scope (HSD's crop follows CEN/DEP) between two text
   columns that mirror its own readouts (mode, range, azimuth limits, link and lock counts, the
@@ -74,230 +202,121 @@ re-check is under "Live-game verification".
   `viewport()` (and HSD's cursor clamp through `scopeRectPx()`), so the runtime replaces those for
   the cropped viewBox; every Cougar page also watches its own size, since a window resize can arrive
   before a split change has finished.
-- Full-bleed pages: RWR takes the whole glass in full view; MAP stops above the bottom row, where its
-  own text is; TGP, FCR and HSD stay inside the label ring (TGP's picture carries text on every edge,
-  and FCR/HSD's readout columns would sit under the side labels). The SOI cursor keeps its fill over a full-bleed page (the label scrim used to replace
-  it, leaving dark text on a dark pill).
-- The LYT page's saved-layout thumbnails draw both wide splits as its plain top/bottom split.
 
-## Goal
+## TAC
 
-A third layout, beside CLASSIC and F-35, for players who mount the browser behind a physical
-OSB frame: the Thrustmaster Cougar MFD (the reference hardware) or a WinWing MFD. The glass is
-sized by the player to fit the frame's window, every on-screen label sits beside the physical button
-that presses it, and the frame's buttons drive the display 1:1 instead of through SOI Nav Up/Down/Select.
+TAC (page id `tgt`) replaces the other layouts' TGT. It draws the enemies that matter for one task over
+the map around the player, whose heading is always at the top; N marks north. The game's TARGET
+SELECTION, with its filters and presets, is SEL.
 
-**CLASSIC and F-35 are not modified.** Every change is additive, so the work stays mergeable
-upstream: new files under `src/web/shell/cougar/`, plus three small additions to shared plumbing:
+- **Tasks**: WEAPON (what the selected weapon can hit), THREAT, AIR, SEAD, STRIKE, SHIPS.
+- Each enemy has a line to a button that locks it. Its button stays the same while the player turns, and
+  changes only with the task or the page (NEXT). Outside the range it sits on the outer ring, pointing
+  its way.
+- Beside the name: its radar (searching, tracking or locking the player), whether its weapons reach,
+  whether it's jamming. `?` means that nothing is known. A missile in the air is drawn with a red line
+  from the enemy that fired it.
+- An enemy that's no longer seen stays where it was, fading as it may have moved. While the player is
+  jammed, positions jump about. Both follow the jamming signal alone, so they work whether or not the
+  telemetry still sends positions.
 
-- `TelemetryHttpRouter.cs`: a `/cougar` route (new web files are embedded by the existing glob).
-- `tools/serve_web.py`: the same route in the dev harness.
-- `pages/lyt/`: a COUGAR card. It navigates the top window to `/cougar` itself, so neither existing
-  shell has to learn a new LYT action. Hosted by Cougar as `/lyt?cougar`.
+**The threat score** (`tgt/cougar-tac-model.js`): an enemy earns points every second for a missile in
+the air, a lock or tracking, jamming, weapons that reach, being near, fast or closing. The score loses a
+fifth of itself every second, so it settles where the two are equal. THREAT lists it from 50 points and
+drops it under 20. The color changes every 20 points; above 100 it pulses, and 200 and 300 add to that.
+In THREAT, holding an enemy's button for 0.5 s dismisses it: it's gone for 30 s and earns a tenth less
+for each dismissal.
 
-The Cougar shell does not write the shared `layout` sticky key the other two shells' head guards
-read; a Cougar window is reached by its own URL (see Profiles).
+**Weapons** (`tgt/cougar-tac-data.js`): the telemetry doesn't say what an enemy carries, so a table has a
+usual loadout for each type, taken from the game's files, and it always has ammunition. A missile earns
+all its points when it would arrive within 20 s, the time needed to react and then maneuver, and fewer
+with the square of the time beyond that. An aircraft that isn't in the table, such as a modded one,
+earns none for its weapons and shows `?`.
 
-## Hardware
+**Who fired** (`tgt/cougar-tac-shooter.js`): the frame's missile warnings don't say, so it's worked out
+from where the missile first appeared.
 
-Both frames are F-16 style: five OSBs per side (20) and four corner rockers (8 more inputs). Each
-rocker half is an ordinary joystick button. The frames label the rockers differently (GAIN/SYM/BRT/CON
-on the Cougar, other names on WinWing), so this layout names them by location only: **top-left,
-top-right, bottom-left, bottom-right**.
+**The plugin's stubs**: `src/plugin/Telemetry/CougarTacData.cs` and `CougarTacWire.cs` are the place for
+what the telemetry doesn't have (loadouts, speeds, line of sight, who is jamming). Every collector
+returns no data and nothing calls the file yet. TAC reads the same values from the frame's `tac` block,
+and uses a real one as soon as it arrives.
 
-Placement follows the Cougar, where each rocker sits at a corner of the window. WinWing's rockers sit
-slightly differently, so corner labels read a little off there. That is accepted; a per-profile
-offset can be added if WinWing owners ask for it.
+## Profiles
 
-## The glass
-
-No bezel is drawn. Labels sit on the glass at the window's edge, in a fixed grid matching the frame:
-
-```
-[ ± ] [ c ][ c ][ c ][ c ][ c ] [< >]
-[ c ]                           [ c ]
-[FUL]                           [SP1]
-[PIN]          screen           [SP2]
-[SWP]                           [SP3]
-[ c ]                           [ c ]
-[ ± ] [ c ][ c ][ c ][ c ][ c ] [< >]
-```
-
-- **Shell keys**: the middle three of each side column.
-  - Left: **FUL** (full view, one page), **PIN**, **SWP** (SWAP) — the same PIN/SWAP behaviour as
-    CLASSIC.
-  - Right: **SP1-SP3**, the three stacked split presets (see Splits).
-  - CLASSIC's HIDE, FULL(screen) and WAKE have no place here: the player sizes the window to the
-    frame, and the browser runs on the game PC.
-- **Content keys** (`c`): the top and bottom rows (five each) plus the end key of each side column —
-  14 in full view. Page labels move from CLASSIC's side columns to these rows.
-- **Rocker labels**: drawn in the four corners, beside the physical rockers (see Rockers).
-
-## Splits
-
-Stacked (top/bottom) only. The pages read better wide, and the rotated key grid gives each stacked
-pane a natural set of keys: **its row plus the end key of each side column on its side — 7 keys**.
-
-```
-top pane:    top row (5) + left[0] + right[0]
-bottom pane: bottom row (5) + left[4] + right[4]
-```
-
-Presets: H_SPLIT (50/50) exists today; a top-wide and a bottom-wide variant are new.
-
-## Rockers
-
-Rockers are **required** bindings: the wizard does not let one be skipped. Pages can then rely on
-+/- and paging always living on the rockers and never spend face keys on them, which is what keeps
-seven keys per pane.
-
-| Rocker | Split: top pane | Split: bottom pane | Full view |
-|---|---|---|---|
-| Top-left | page +/- | — | page +/- |
-| Top-right | PREV / NEXT | — | PREV / NEXT |
-| Bottom-left | — | page +/- | brightness |
-| Bottom-right | — | PREV / NEXT | contrast |
-
-- **Page +/-** is whatever the page's natural +/- is: MAP zoom (Z+/Z-), RDR/HSD range (R+/R-), manual
-  TGP zoom, and scroll on list pages (TGT, AKF, DOC, KEY, ...). The corner label shows it (`Z+/Z-`,
-  `R+/R-`, ...) and is blank on a page without one.
-- **PREV / NEXT** pages a list that overflows its keys (MAIN, MAP, WPN). Blank when nothing overflows.
-- **Brightness / contrast** are CSS filters on the whole window, saved in the profile. The browser
-  cannot drive the monitor itself.
-- Corner labels are clickable, the mouse fallback for every rocker function.
-
-With every one of the 28 frame inputs bound to the layout, KEY-page binds (SOI Next/Prev, Next/Prev
-Target, ...) belong on the stick or throttle.
-
-## Profiles and window identity
-
-- Choosing **COUGAR** on CFG → LYT switches to `/cougar` and asks to load or create a named Cougar
-  profile (e.g. `LEFT MFD`). Cougar profiles are their own list, separate from CLASSIC's and F-35's
-  saved layouts.
-- A profile holds the arrangement (split, pages, PIN), brightness/contrast, and the OSB bindings
-  (Stage 5).
+- The first screen asks which MFD the window is: a named profile, such as `LEFT`. LAYOUTS > THIS MFD
+  changes it.
 - Each window knows its profile from its URL: `/cougar?mfd=LEFT`. `localStorage` is shared by every
-  window on one origin, so it cannot hold a per-window "current profile"; the URL can, and a bookmark
-  or a browser session restore brings the right MFD back. The load/create prompt appears only when
-  the URL names no profile.
+  window on one origin, so it cannot hold a per-window "current profile"; the URL can, and a bookmark or
+  a browser session restore brings the right MFD back.
+- A profile holds the pages, the saved views, the frame's button counts and label positions, and
+  brightness and contrast, in the browser (`cougar-profile:<NAME>`). Its frame bindings are on the game PC.
+- LAYOUTS saves the glass to the layout library the three layouts share (`shell: 'cougar'`).
+
+## Setting up a frame
+
+A window with a new profile starts here. The steps are drawn over the names of the frame's buttons
+(`cougar-wizard.js`), and need the mouse, because the frame isn't bound yet:
+
+1. **Count**: how many buttons are on each side, and whether there are rockers.
+2. **Labels**: moves a side's labels along that side, and brings them closer together or further apart,
+   until each is level with its button. A moved label doesn't change what its button does, or which part
+   of a split it belongs to.
+3. **Bind**: asks for each button in turn (OSB binding). Without the game it waits, and goes on by itself
+   when the game connects.
+
+A reload in the middle starts the setup again. LAYOUTS > THIS MFD > FRAME opens it later (SET UP), or
+one step of it (LABELS, BIND).
 
 ## OSB binding
 
 - The plugin does the reading: Rewired already sees each frame as a joystick, and `JoystickIdentity`
   tells two identical frames apart by instance GUID. The browser Gamepad API cannot reliably do that.
-- **Wizard**: started from the Cougar layout for its profile. An arrow is drawn at the next key or
-  rocker half; the player presses the frame button for it; the wizard moves on. Undo and redo per
-  key. A button already bound elsewhere is flagged. Rockers cannot be skipped.
-- At runtime the plugin watches the bound buttons and sends press and release, separately, to the
-  window(s) holding that profile, so hold actions (combat-mode hold, W- hold) work.
-- Clicking a label stays a full fallback.
-
-**Built (Stage 5).** Only the bindings live on the game PC; the profile list, pages, PIN and
-brightness/contrast stay in the browser.
-- `Stores/CougarBindStore.cs` (`com.roque.NOXMFD.cougar.json`, beside the BepInEx config): per
-  profile name, the paired frame (`guid|name`) and the device button of each of the 28 inputs
-  (`T1`..`R5`, `B5`..`L1`, rocker halves `tl-`..`br+`). A profile is one frame: its first bind pairs
-  it, a button from another frame is refused, a button already bound is a conflict unless forced
-  (moved). Re-pairing keeps every button. Unit-tested (`tools/tests/CougarBindStoreTests.cs`).
-- `Input/CougarFrames.cs`, polled each frame from `MissionLifecycle` (main menu too): finds each
-  paired frame among Rewired's joysticks (`CougarFrameLogic.Find`: by instance GUID; by name only
-  when exactly one device of that model is connected, so two identical frames are never guessed
-  apart) and turns each bound button's change into a numbered press/release (`CougarPressLog`).
-  While the wizard has a capture armed it relays nothing and reads joysticks with the game
-  unfocused, as KEY's own capture does.
-- Commands: `cougar.arm` (wname = profile, bind = input or `pair`), `cougar.cancel`,
-  `cougar.force` (bind the reported conflicting button anyway), `cougar.set` (index = button, -1
-  clears: the wizard's undo/redo), `cougar.clear`.
-- SSE: `cougar` (bindings plus live state: connected frames, the capture's result) and
-  `cougar-press` (every press/release since the connection last sent). `telemetry-source.js` relays
-  both to the shell; the shell acts only on its own profile's, and only from its telemetry frame.
-- A press does what a click does, on press. A repeating rocker half (TGP zoom) repeats until the
-  release.
-- MAIN shows the frame under the profile buttons (name, connected or not, how many inputs bound)
-  with BIND FRAME (the wizard, `cougar-wizard.js` over `cougar-wizard-model.js`) and RE-PAIR (one
-  press on the frame that should drive this profile). Profiles and binding are full-view only: a
-  split pane's MAIN says to go full screen instead, and splitting closes a wizard in progress.
-- In flight the frame follows the game's focus like any joystick: with SET's UNFOCUSED
-  INPUT off, a click in an MFD window stops the frame until the game is focused again. The
-  wizard says so.
-
-## TGT: the target LIST, and SEL
-
-MAIN's TGT opens this layout's own target LIST (`shell/cougar/tgt/`); the game's TARGET SELECTION page
-(the other layouts' TGT) is SEL (page id `tgtsel`).
-
-- LIST shows enemy contacts one per frame key: 12 in full view (T1-T5, B1-B5, L5, R5), 5 in a split
-  pane (its row). Each is drawn beside its key with a line to it: name (and the unit's map icon where
-  the entry has room), range and bearing, and tags (LCK / TRK / SRC from the RWR, IN RNG inside an
-  air-defence ring, HOT for an aircraft flying at us, TD, STALE when no friendly sensor sees it now or the game no longer trusts its position, with the
-  entry dimmed, JAM). A contact locking us sits on dark red stripes and one tracking us on amber
-  ones, selected or not; one we've selected has a cyan border, name and line, and its key is lit
-  cyan (`--no-tgt-lock`). A press locks or unlocks
-  it (target.select / target.deselect); a long press locks every contact on the page, or unlocks them
-  all once they all are. MAIN and SEL sit on the pane's top side keys.
-- The left rocker steps the filter, the right one the page. Filters, each a set and an order
-  (`cougar-tgt-list-model.js`, tested), most important first: THREAT AIR (aircraft on the RWR, hot,
-  or danger close: danger close (any aircraft within 2 km, tagged CLOSE), lock, track, on our six (hot, behind us and within 15 km, tagged SIX), hot, searching), THREAT GND (surface units on the RWR or with us inside their
-  ring: lock, track, in its ring, searching), THREAT GND AHEAD (THREAT GND within 30 deg of the nose,
-  plus air defence whose ring we're flying toward), THREAT AIR AHEAD (THREAT AIR, ahead), AHEAD AIR
-  and AHEAD GND (everything ahead, nearest first), AIR, SAM/AAA, RADAR,
-  GROUND (air defence, radar, armour/artillery, then the rest), SHIP, BLDG, TD, ALL, LOCKED. In every
-  filter datalink-only contacts sort after fresh ones, and stale ones last; ties go to the nearer.
-- When the centre is too short for its three lines (a 1/3 pane), the filter and page share one line
-  and the long-press hint is dropped, so the text keeps clear of the tags.
-- The plugin adds what the filters need to the telemetry: each contact's game category (`c`: a, m,
-  g, s, b) and subtype (`k`: TRUCK UGV LCV AFV MBT ART AAA IR_SAM R_SAM RDR, a ship's or building's
-  type), and the RWR emitter's unit `id`.
-- SEL: LIST on the pane's first row key, MAIN on its top-left side key, TD (a squad leader's) beside
-  LIST.
-- Labels with a hold action take a frame press as press and release, so a long press is the hold
-  and a short one the tap (on release); every other label acts on press.
-
-## Implementation plan
-
-The shell is built on the F-35's **portal** model, not CLASSIC's bezel. An F-35 portal
-(`f35.js makePortal`) is one self-contained MFD screen: labels drawn on the glass in a cell grid
-around the page window, page feeds through the `PAGE_FEEDS` table, WPN rows derived from that grid
-instead of physical keys, TGP marks, PAD cursor, SOI. A Cougar screen is one portal in full view and
-two stacked portals in a split, with a different label grid. Since `f35.js` is not modified, the
-Cougar shell carries its own adapted copy of the portal code rather than an extracted shared one;
-the duplication is the price of keeping the change additive.
-
-1. **Cougar portal.** `shell/cougar/` with its own portal, adapted from `makePortal`: the rotated
-   OSB label grid as data (one table, not per-page branches), page feeds, WPN rows on the grid.
-2. **`/cougar` full view.** The shell page around one portal: shell keys, rocker corners, profiles,
-   route, LYT card.
-3. **Stacked splits and paging.** H_SPLIT plus top-wide/bottom-wide; per-pane 7-key placement;
-   rocker paging.
-4. **WPN, SYS, AFM.** These lay their content out against the side keys (WPN's weapon rows beside
-   their select keys). They need row-oriented arrangements here.
-5. **OSB binding.** Plugin store + capture + runtime dispatch, the wizard UI.
+- `Stores/CougarBindStore.cs` (`com.roque.NOXMFD.cougar.json`, beside the BepInEx config) holds, per
+  profile name, the paired frame (`guid|name`) and the device button of each input: `T1`..`T12`, the same
+  for `R`, `B` and `L`, and the rocker halves `tl-`..`br+`. Keys count from the left on the top and the
+  bottom, and from the top on the sides. A profile is one frame: its first bind pairs it, a button from
+  another frame is refused, and a button that is already bound is a conflict unless forced (moved).
+  Re-pairing keeps every button. The rest of a profile stays in the browser. Unit-tested
+  (`tools/tests/CougarBindStoreTests.cs`).
+- `Input/CougarFrames.cs`, polled each frame from `MissionLifecycle` (main menu too), finds each paired
+  frame among Rewired's joysticks (`CougarFrameLogic.Find`: by instance GUID; by name only when exactly
+  one device of that model is connected, so two identical frames are never guessed apart) and turns each
+  bound button's change into a numbered press/release (`CougarPressLog`). While the wizard has a capture
+  armed it relays nothing and reads joysticks with the game unfocused, as KEYS' own capture does.
+- Commands: `cougar.arm` (wname = profile, bind = input or `pair`), `cougar.cancel`, `cougar.force` (bind
+  the reported conflicting button anyway), `cougar.set` (index = button, -1 clears: the wizard's
+  undo/redo), `cougar.clear`.
+- SSE: `cougar` (bindings plus live state: connected frames, the capture's result) and `cougar-press`
+  (every press/release since the connection last sent). `telemetry-source.js` relays both to the shell.
+  The shell acts only on its own profile's, and ignores a key above the frame's button count.
+- **LAYOUTS > THIS MFD** shows the frame (name, connected or not, how many inputs are bound), with BIND
+  for that step of the setup (`cougar-wizard.js` over `cougar-wizard-model.js`) and PAIR for one press on the frame
+  that should drive this profile. It marks each button of the frame in turn, and the player
+  presses it. A key can be skipped. A rocker half can't, because pages put stepping there. The wizard's
+  own buttons (BACK, REDO, SKIP, DONE) need the mouse, because the frame is what it's asking about.
+- In flight the frame follows the game's focus like any joystick: with UNFOCUSED INPUT off (SETTINGS), a
+  click in an MFD window stops the frame until the game is focused again. The wizard says so.
 
 ## Open questions
 
-- Where profiles live long term: on the game PC like saved layouts (shared by every browser), or per
-  browser. Game PC is the working assumption, since bindings live in the plugin.
-- Which page keys go where per page (the rotated key map, `CougarOsb.FULL_PINS` and the flow order).
-  Drafted; needs review on real hardware. Known rough spot: a split MAP pane puts R+ on L1 and R- on
-  R1, either side of the pane.
-- Rocker orientation: each rocker is drawn as a left/right pair (minus, plus). Which physical half
-  is which is up to the binding wizard.
+- Whether air-defense guns should use their own maximum range in the threat score.
+- Whether TAC should learn a type's loadout from the missiles it's seen to fire.
 
 ## Live-game verification
 
-Stage 5 needs an in-game check that cannot run in the web harness: two identical frames bound and
-kept apart across a game restart and a USB replug, press/hold delivery to the right window, and
-binds surviving a NOXMFD update.
+To check in the game, with a real frame:
 
-On NOXMFD 0.90.0, still to check in game:
-
-- Frame bindings saved by an earlier build still find their devices (`DeviceId` supplies the GUID and
-  name now; the saved form is the same). If one doesn't match, RE-PAIR on MAIN.
-- Binding a frame key and capturing a bind on the KEY page still work one after the other: both read
-  Rewired directly and both lift the unfocused-input block while armed.
-- BDF and PAL show unit icons, and TGT LIST icons and WPN's weapon image appear when the page is
-  opened early in a mission (`retry-image.js`).
-- The TGT LIST's filters: the contact category and subtype (`c`/`k`) and the RWR ids still arrive.
-  The subtype names (`AAA`, `IR_SAM`, `R_SAM`, `RDR`) are the same in the 0.35 assembly.
-- ENG/FUEL against a live engine, since 0.88's avn.js passes the throttle readout through the paint
+- Binding: two identical frames bound and kept apart across a game restart and a USB replug, bindings
+  saved by an earlier build, and a frame with more than five buttons on a side.
+- Setting up: a new profile's three steps, and labels lined up with the buttons of a real frame.
+- Presses: each button does what the label beside it says, and holds work (PIN, CLEAR ALL, FLARES and
+  JAMMER for as long as they're held).
+- TAC against live enemies: whether the scores list what is dangerous, the shooter that a missile is
+  matched to, and TAC while jammed.
+- The map under TAC: that enemies stand on the right place of it.
+- FCR, HSD and RWR: that each line ends on its contact while the scope moves.
+- KEYS: capturing a key and a joystick button, and that the key does nothing else meanwhile.
+- SQUAD, TD and INBOX with a second player.
+- ENG and FUEL against a live engine, since `avn.js` passes the throttle readout through the paint
   functions `cougar-eng.js` wraps.
+- How often it redraws with many contacts, and whether that costs frames on the game PC.

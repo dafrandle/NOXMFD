@@ -37,3 +37,9 @@
 .akf-short .akf-value-figure { padding: 0; }
 /* The density switch, moved to the end of the strip by cougar-akf.js. */
 .akf-short .akf-density-toggle { margin-left: auto; }
+
+/* The shell's SHOW button: one feed, as wide as the pane, or both. !important because dragging the
+   divider leaves the columns on the element's style. */
+body[data-show="ALL"] #akf-feeds, body[data-show="MINE"] #akf-feeds { grid-template-columns: minmax(0, 1fr) !important; }
+body[data-show="ALL"] #akf-feed-player, body[data-show="MINE"] #akf-feed-all,
+body[data-show="ALL"] #akf-resizer, body[data-show="MINE"] #akf-resizer { display: none; }

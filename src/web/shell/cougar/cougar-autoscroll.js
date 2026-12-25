@@ -81,7 +81,22 @@
     check();
   }
 
-  const api = { HOLD_TOP: HOLD_TOP, HOLD_BOTTOM: HOLD_BOTTOM, RESUME_MS: RESUME_MS, scrollStep: scrollStep, attach: attach };
+  // The SCROLL buttons of the shell ({ action: 'cougar-scroll', to: 'up' | 'down' | 'top' | 'end' }). A step
+  // leaves a little of what was on screen, so the reader finds the place again.
+  const STEP = 0.7;   // of the box's height
+  function follow(els) {
+    window.addEventListener('message', function (e) {
+      const m = e.data;
+      if (!m || m.mfd !== true || m.action !== 'cougar-scroll') return;
+      els.forEach(function (el) {
+        const box = boxes.find(function (b) { return b.el === el; });
+        el.scrollTop = m.to === 'top' ? 0 : m.to === 'end' ? el.scrollHeight : el.scrollTop + (m.to === 'up' ? -1 : 1) * STEP * el.clientHeight;
+        if (box) box.userUntil = performance.now() + RESUME_MS;
+      });
+    });
+  }
+
+  const api = { HOLD_TOP: HOLD_TOP, HOLD_BOTTOM: HOLD_BOTTOM, RESUME_MS: RESUME_MS, scrollStep: scrollStep, attach: attach, follow: follow };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CougarAutoscroll = api;
 })(typeof self !== 'undefined' ? self : this);

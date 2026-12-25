@@ -16,3 +16,21 @@ CougarScope.init({
     { ids: ['rdr-r2'], cls: 'lock', split: true },
   ],
 });
+
+// Colors as rdr.js draws them: own radar red, a contact from another source purple, the focused lock
+// amber.
+CougarScopeLink.init({
+  draw: 'renderContacts',
+  svg: document.querySelector('.rdr-scope'),
+  items: function () {
+    return plotted.map(function (p) {
+      const c = (state.items || []).find(function (i) { return i.id === p.id; }) || {};
+      return { id: p.id, x: p.x, y: p.y, t: short(c.n), on: c.tg, c: c.tg && c.id === state.focusedTargetId ? 'a' : c.radar ? 'r' : 'p' };
+    });
+  },
+  more: function () {
+    const unit = state.metric ? 1000 : 1852, name = state.metric ? ' KM' : ' NM';
+    return { ranges: RANGE_STEPS.map(function (k) { return Math.round(state.range * k / unit); }), unit: name, range: rangeIdx, ready: !!state.present };
+  },
+  setRange: function (i) { setRangeIdx(i); },
+});

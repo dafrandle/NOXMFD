@@ -1,7 +1,5 @@
-/* COUGAR layout (docs/cougar-mfd.md). The browser window sits behind a physical OSB frame, so there is
-   no bezel: the window is the frame's display, and every label sits on the glass at the edge beside
-   the frame button that presses it. Palette comes from the shared theme tokens, so pages render here
-   exactly as they do under the other layouts. */
+/* COUGAR layout (docs/cougar-mfd.md). The window sits behind a physical frame, so there is no bezel: the
+   window is the frame's display, and every label sits on the glass beside the button that presses it. */
 
 html, body {
   height: 100%;
@@ -12,170 +10,142 @@ html, body {
 }
 
 /* ── The glass ─────────────────────────────────────────────────────────────────────────
-   A 7x7 grid: the outer ring is the OSB frame (corner rockers, T1-T5/B1-B5 across the top and bottom,
-   L1-L5/R1-R5 down the sides), the inner 5x5 is the page area. The five middle tracks are equal, so
-   each OSB cell lines up with its share of the page, as the frame's buttons are spaced along its
-   window.
-     --band  the height of the top and bottom label rows
-     --side  the width of the side label columns, fitted to the widest side label (cougar.js fitSide)
-   Brightness and contrast (the full-view bottom rockers) are a filter on the whole glass, pages
-   included: the browser cannot drive the monitor itself. */
+   Brightness and contrast are a filter on everything in the window: a browser can't set the monitor. Its
+   own background puts the black between the pages inside the filter too. */
 .glass {
-  --band: clamp(36px, 6.5vh, 46px);   /* floor fits a rocker: caption over its 22px halves */
-  --side: 64px;
   --brightness: 1;
   --contrast: 1;
   position: absolute;
   inset: 0;
-  display: grid;
-  grid-template-columns: var(--side) repeat(5, minmax(0, 1fr)) var(--side);
-  grid-template-rows: var(--band) repeat(5, minmax(0, 1fr)) var(--band);
-  /* Its own background, so the ring's black is inside the filter: without it the label frame shows
-     the unfiltered body through, and contrast lifts the page but not the frame around it. */
   background: var(--no-bg);
   filter: brightness(var(--brightness)) contrast(var(--contrast));
 }
-
-/* The telemetry tap — a data source, never seen. Full-size so the view inside lays out and ticks
-   normally (see f35.css #map-tap for why it isn't 1px or display:none). */
+.glass[hidden] { display: none; }
+/* The telemetry tap, never seen. Full-size so the view inside lays out and ticks normally (see f35.css
+   #map-tap for why it isn't 1px or display:none). */
 #map-tap {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
   border: 0;
   opacity: 0;
   pointer-events: none;
 }
+#typing { position: absolute; left: 0; top: 0; width: 1px; height: 1px; border: 0; padding: 0; opacity: 0; pointer-events: none; }
+.stage { position: absolute; inset: 0; overflow: hidden; }
+.layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.page-frame { position: absolute; border: 0; background: var(--no-bg); }
 
-/* ── Page area ─────────────────────────────────────────────────────────────────────────
-   The inner 5x5. A pane per page frame, stacked; flex-grow carries each pane's share of the height
-   (cougar.js applySplit). FULL_BLEED pages in full view take the whole glass, ring included, and the
-   labels sit over the picture on a scrim. */
-.panes {
-  grid-row: 2 / 7;
-  grid-column: 2 / 7;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  z-index: 0;
-}
-.glass.full-bleed .panes {
-  grid-row: 1 / -1;
-  grid-column: 1 / -1;
-}
-/* Clear of the bottom row: the page's own bottom-edge text stays out from under its labels. */
-.glass.full-bleed.bleed-top .panes { grid-row: 1 / 7; }
+/* Pictures, moved and turned by cougar-frames.js. One that hasn't arrived shows nothing. */
+.picture { position: absolute; overflow: hidden; }
+.picture img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; visibility: hidden; }
+.picture img.here { visibility: visible; }
+/* TAC's map is only there to show where things are, so the contacts stand out from it. */
+.picture.map img { filter: brightness(0.5) saturate(0.6); }
 
-.pane {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 0;
-  overflow: hidden;
-}
-/* The seam between stacked panes: one line, drawn by the lower pane. */
-.pane + .pane { border-top: 2px solid var(--no-label-line, rgba(var(--no-label-rgb), 0.35)); }
-
-.page-frame {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  background: var(--no-bg);
-}
-
-/* MAIN's centre: which MFD this window is (its profile name). */
-.pane-ident {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+/* ── Labels ────────────────────────────────────────────────────────────────────────────
+   One drawing over everything, in units of a thousandth of the window's shorter side (cougar-draw.js). It only takes the mouse where there
+   is something to press, so the pages under it still work. */
+#lines {
+  --cg-n: color-mix(in oklab, var(--no-bg), var(--no-white) 62%);   /* quiet text */
+  --cg-d: color-mix(in oklab, var(--no-bg), var(--no-white) 44%);   /* what can't be used now */
+  --cg-l: color-mix(in oklab, var(--no-white), var(--no-friendly-blue) 32%);   /* opens another page */
+  --cg-line: color-mix(in oklab, var(--no-bg), var(--no-white) 30%);
+  font-family: var(--no-font);
   pointer-events: none;
-  color: var(--no-label);
-  letter-spacing: 3px;
+  user-select: none;
+  touch-action: none;
 }
-.pane-ident[hidden] { display: none; }
-.pane-ident-brand { font-size: 12px; opacity: 0.6; }
-.pane-ident-name { font-size: clamp(16px, 4vh, 30px); }
-/* The saved profiles under the name: mouse buttons (the frame keys around MAIN are its pages). */
-.pane-ident-profiles {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  max-width: 90%;
-  margin-top: 8px;
-  letter-spacing: 1px;
-}
-.ident-profile {
-  pointer-events: auto;
-  padding: 4px 10px;
-  border: 1px solid rgba(var(--no-label-rgb), 0.45);
-  border-radius: 2px;
-  background: none;
-  color: var(--no-label);
-  font: inherit;
-  font-size: clamp(11px, 2vh, 14px);
-  cursor: pointer;
-}
-.ident-profile.current { border-color: var(--no-amber); color: var(--no-amber); cursor: default; }
-.ident-profile.new { opacity: 0.7; }
-/* A profile with its delete × on the right, and the inline confirm that replaces it. */
-.profile-item { display: inline-flex; align-items: stretch; pointer-events: auto; }
-li.profile-item { display: flex; }
-li.profile-item > .picker-profile { flex: 1; width: auto; }
-.profile-item > .ident-profile, .profile-item > .picker-profile { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.profile-del, .profile-yes, .profile-no {
-  padding: 0 8px;
-  border: 1px solid rgba(var(--no-label-rgb), 0.45);
-  border-left: 0;
-  border-radius: 0 2px 2px 0;
-  background: none;
-  color: var(--no-label);
-  font: inherit;
-  font-size: clamp(12px, 2.2vh, 16px);
-  cursor: pointer;
-  opacity: 0.7;
-}
-.profile-item.confirm { gap: 0; }
-.profile-confirm {
-  padding: 4px 10px;
-  border: 1px solid var(--no-red);
-  border-radius: 2px 0 0 2px;
-  color: var(--no-red);
-  font-size: clamp(11px, 2vh, 14px);
-  white-space: nowrap;
-}
-.profile-yes { border-color: var(--no-red); color: var(--no-red); opacity: 1; border-radius: 0; font-size: clamp(11px, 2vh, 14px); }
-.profile-no { opacity: 1; font-size: clamp(11px, 2vh, 14px); }
-@media (hover: hover) {
-  .profile-del:hover { opacity: 1; color: var(--no-ink); background: var(--no-red); border-color: var(--no-red); }
-  .profile-yes:hover { color: var(--no-ink); background: var(--no-red); }
-  .profile-no:hover { color: var(--no-ink); background: var(--no-label); }
-}
-.pane-ident-frame { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 10px; letter-spacing: 1px; }
-.ident-frame-line { font-size: clamp(10px, 1.8vh, 13px); opacity: 0.8; }
-.ident-frame-line.missing { color: var(--no-amber); opacity: 1; }
-.ident-frame-row { display: flex; gap: 6px; }
-/* Profiles and frame binding only from a full-view MAIN: a split pane says so instead. */
-.pane-ident-fullonly { display: none; font-size: clamp(9px, 1.6vh, 12px); letter-spacing: 1px; opacity: 0.6; }
-.pane-ident.split .pane-ident-profiles,
-.pane-ident.split .pane-ident-frame { display: none; }
-.pane-ident.split .pane-ident-fullonly { display: block; }
+#lines [data-k], #lines [data-row] { pointer-events: all; cursor: pointer; }
+#lines text { fill: var(--no-green); }
+#lines .w { fill: var(--no-white); } #lines .g { fill: var(--no-green); } #lines .a { fill: var(--no-amber); }
+#lines .r { fill: var(--no-red); }   #lines .y { fill: var(--no-threat-yellow); } #lines .h { fill: var(--no-target-orange); }
+#lines .n { fill: var(--cg-n); }     #lines .d { fill: var(--cg-d); }     #lines .l { fill: var(--cg-l); }
+#lines .c { fill: var(--no-tgt-lock); } #lines .f { fill: var(--no-friendly-blue); } #lines .p { fill: var(--no-purple); }
+#lines .m { fill: var(--no-nav-magenta); } #lines .k { fill: var(--no-ink); }
+.f-w { fill: var(--no-white); } .f-g { fill: var(--no-green); } .f-a { fill: var(--no-amber); } .f-r { fill: var(--no-red); }
+.f-y { fill: var(--no-threat-yellow); } .f-h { fill: var(--no-target-orange); } .f-n { fill: var(--cg-n); } .f-d { fill: var(--cg-d); }
+.f-c { fill: var(--no-tgt-lock); } .f-f { fill: var(--no-friendly-blue); } .f-p { fill: var(--no-purple); } .f-m { fill: var(--no-nav-magenta); }
+[class^="s-"], [class*=" s-"] { fill: none; }
+.s-w { stroke: var(--no-white); } .s-g { stroke: var(--no-green); } .s-a { stroke: var(--no-amber); } .s-r { stroke: var(--no-red); }
+.s-y { stroke: var(--no-threat-yellow); } .s-h { stroke: var(--no-target-orange); } .s-n { stroke: var(--cg-n); } .s-d { stroke: var(--cg-line); }
+.s-c { stroke: var(--no-tgt-lock); } .s-f { stroke: var(--no-friendly-blue); } .s-p { stroke: var(--no-purple); } .s-m { stroke: var(--no-nav-magenta); }
+.track { fill: none; stroke: var(--cg-line); stroke-width: 2; }
+.dimbar { fill: var(--cg-line); }
+.blank { fill: transparent; }
+.plate { fill: var(--no-bg); opacity: 0.72; }
+.rkback, .menuback { fill: var(--no-bg); }
+.pickrow { fill: var(--no-green-halo); }
+.tie { fill: none; stroke: var(--cg-d); stroke-width: 2; }
+.tie2 { fill: none; stroke: var(--no-white); stroke-width: 3; }
+.safebox { fill: var(--no-bg); stroke: var(--no-red); stroke-width: 4; }
+.swatch { stroke: var(--no-white); stroke-width: 1.5; }
+/* Text over a page's own picture. */
+#lines svg text, #lines .names text { paint-order: stroke; stroke: var(--no-bg); stroke-width: 5px; stroke-linejoin: round; }
+#lines .names text { stroke-width: 6px; }
+#lines svg text.k { stroke: none; }
+.names { pointer-events: none; }
+/* From a button to its contact. */
+.wire { fill: none; stroke-width: 2.5; stroke-dasharray: 9 7; opacity: 0.6; }
+.wire.on { stroke-width: 4; opacity: 1; }
+/* Shows how long a button still has to be held. --hold is set where it's drawn. */
+.fill { fill: transparent; transform-box: fill-box; transform-origin: 0 0; }
+.fill.go { fill: rgba(var(--no-red-rgb), 0.5); animation: cg-fill var(--hold) linear both; }
+@keyframes cg-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-/* ── Binding wizard (cougar-wizard.js) ────────────────────────────────────────────────
-   A panel over the page area; the frame key it wants is marked on the glass. */
+/* ── Windows ───────────────────────────────────────────────────────────────────────────
+   The page stays visible around and behind a window, dimmed, and can't be used until it closes. */
+.shade { fill: var(--no-bg); opacity: 0.55; pointer-events: all; }
+.shade.quick { opacity: 0.25; }
+.win { fill: var(--no-panel); stroke: var(--no-white); stroke-width: 3; }
+.wtitle { fill: var(--no-control-bg); stroke: var(--cg-line); stroke-width: 2; }
+
+/* Setting up the frame: its buttons by name, over the page. */
+.sheet { fill: var(--no-bg); pointer-events: all; }
+#lines [data-side] { pointer-events: all; cursor: pointer; }
+
+/* The game's cursor, the button the setup asks for, and the part that has the game's focus. */
+.soi-cursor { fill: none; stroke: var(--no-soi); stroke-width: 5; }
+.soi-ring { fill: none; stroke: var(--no-soi); stroke-width: 4; }
+
+/* ── TAC ───────────────────────────────────────────────────────────────────────────────
+   Animations start from the time of day (cougar-tac.js beat), because the glass is redrawn many times a
+   second. */
+.m-land { fill: var(--no-bg); }
+.m-ring { fill: none; stroke: var(--cg-n); stroke-width: 2; stroke-dasharray: 12 10; opacity: 0.75; }
+.m-drift { fill: none; stroke: var(--cg-n); stroke-width: 2; stroke-dasharray: 3 6; }
+.m-beam { stroke-width: 16; stroke-linecap: round; opacity: 0.2; fill: none; }
+.m-msl { stroke: var(--no-bg); stroke-width: 1.5; }
+.m-msl .s-r { stroke: var(--no-red); }
+.m-ping { fill: none; stroke: var(--no-red); stroke-width: 3; animation: cg-ping 1.2s ease-out infinite; }
+.m-close { fill: none; stroke: var(--no-red); stroke-width: 4; animation: cg-close 0.45s ease-in infinite; }
+.m-turn { animation: cg-turn 1.8s linear infinite; }
+.m-wave { animation: cg-wave 1.2s linear infinite; }
+.m-pulse { animation: cg-pulse 0.9s ease-in-out infinite; }
+.m-pulse.fast { animation: cg-pulse 0.45s ease-in-out infinite, cg-white 0.45s steps(1) infinite; }
+.m-ping, .m-close, .m-turn, .m-pulse { transform-origin: 0 0; }
+@keyframes cg-ping { from { transform: scale(0.25); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+@keyframes cg-close { from { transform: scale(1.25); } to { transform: scale(0.75); } }
+@keyframes cg-turn { to { transform: rotate(360deg); } }
+@keyframes cg-wave { 0%, 100% { opacity: 0.25; } 35% { opacity: 1; } }
+@keyframes cg-pulse { 50% { transform: scale(1.6); } }
+@keyframes cg-white { 0%, 100% { filter: none; } 50% { filter: brightness(0) invert(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .m-ping, .m-close, .m-turn, .m-wave { animation: none; }
+  .m-pulse, .m-pulse.fast { animation: none; transform: scale(1.5); }
+  .fill.go { animation-timing-function: steps(4); }
+}
+
+/* ── Setting up a frame (cougar-wizard.js) ────────────────────────────────────────────
+   A panel over the drawing of the frame's buttons. Its own buttons need the mouse, because the frame's
+   aren't bound yet. */
 .wizard {
-  grid-row: 2 / 7;
-  grid-column: 2 / 7;
-  align-self: center;
-  justify-self: center;
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
   z-index: 6;
-  max-width: 88%;
+  width: max-content;
+  max-width: 74%;
+  box-sizing: border-box;
   padding: 14px 16px;
   border: 1px solid var(--no-amber);
   border-radius: 3px;
@@ -193,7 +163,10 @@ li.profile-item > .picker-profile { flex: 1; width: auto; }
 .wizard-msg { font-size: clamp(14px, 2.6vh, 19px); color: var(--no-white); }
 .wizard-sub, .wizard-hint { font-size: 11px; opacity: 0.75; }
 .wizard-note { font-size: 12px; color: var(--no-amber); max-width: 34em; }
-.wizard-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; }
+.wizard-grid { display: grid; grid-template-columns: auto auto 2.5em auto; align-items: center; gap: 6px; }
+.wizard-name { font-size: 12px; text-align: left; margin-right: 8px; }
+.wizard-num { font-size: 16px; color: var(--no-white); }
+.wizard-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 4px; }
 .wizard-btn {
   padding: 4px 10px;
   border: 1px solid rgba(var(--no-label-rgb), 0.45);
@@ -204,174 +177,12 @@ li.profile-item > .picker-profile { flex: 1; width: auto; }
   font-size: 12px;
   cursor: pointer;
 }
+.wizard-btn[aria-pressed="true"] { border-color: var(--no-green); color: var(--no-green); }
 .wizard-btn:disabled { opacity: 0.35; cursor: default; }
 .wizard-btn.wizard-done, .wizard-btn.wizard-force { border-color: var(--no-amber); color: var(--no-amber); }
 @media (hover: hover) {
   .wizard-btn:hover:not(:disabled) { background: var(--no-label); color: var(--no-ink); }
 }
-/* The frame key the wizard is waiting for. */
-@keyframes bind-pulse { 50% { box-shadow: 0 0 0 2px var(--no-amber); } }
-.osb.bind-target, .rocker-half.bind-target {
-  outline: 2px solid var(--no-amber);
-  outline-offset: -2px;
-  animation: bind-pulse 1s steps(1, end) infinite;
-}
-@media (prefers-reduced-motion: reduce) { .osb.bind-target, .rocker-half.bind-target { animation: none; } }
-@media (hover: hover) {
-  .ident-profile:hover:not(:disabled) { background: var(--no-label); color: var(--no-ink); }
-}
-
-/* SOI focus ring on the focused pane, the same white ring the other layouts draw. Only meaningful in
-   a split; in full view it rings the whole page area. */
-.pane.soi::after {
-  content: '';
-  position: absolute;
-  inset: var(--no-soi-inset, 0px);
-  border: var(--no-soi-width, 2px) var(--no-soi-style, solid) var(--no-soi);
-  pointer-events: none;
-  z-index: 3;
-}
-
-/* ── OSB cells ─────────────────────────────────────────────────────────────────────────
-   One per frame button, placed by cougar.js. A cell holds at most one label. */
-.osb {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 0;
-  pointer-events: none;
-}
-
-/* The side keys (L1-L5, R1-R5) sit off the page area's five equal tracks, to line up with the
-   frame's buttons: the column moves down --side-shift, and each neighbouring pair is --side-squeeze
-   closer, about the middle key (L3/R3 moves exactly --side-shift). A percentage in translateY is of
-   the key's own cell, one track tall, so --side-squeeze can be a share of the spacing: here the
-   spacing is 8/9 of a track less 1px (cut by a third, then that gap widened by a third). */
-.glass { --side-shift: 8px; --side-squeeze: calc(100% / 9 + 8px / 9); }
-.osb[data-osb="L1"], .osb[data-osb="R1"] { --side-step: 2; }
-.osb[data-osb="L2"], .osb[data-osb="R2"] { --side-step: 1; }
-.osb[data-osb="L3"], .osb[data-osb="R3"] { --side-step: 0; }
-.osb[data-osb="L4"], .osb[data-osb="R4"] { --side-step: -1; }
-.osb[data-osb="L5"], .osb[data-osb="R5"] { --side-step: -2; }
-.osb[data-osb^="L"], .osb[data-osb^="R"] {
-  transform: translateY(calc(var(--side-shift) + var(--side-step) * var(--side-squeeze)));
-}
-
-.nav-item {
-  pointer-events: auto;
-  padding: 3px 6px;
-  border: 0;
-  background: none;
-  appearance: none;
-  box-sizing: border-box;
-  font: inherit;
-  font-size: clamp(14px, 2.6vh, 20px);
-  letter-spacing: 1px;
-  white-space: nowrap;
-  color: var(--no-label);
-  cursor: pointer;
-}
-.glass.full-bleed .nav-item,
-.glass.full-bleed .rocker-half {
-  background: var(--no-scrim);
-  border-radius: 2px;
-}
-.nav-item:active { opacity: 0.7; }
-
-/* Engaged toggle (FLW, ARM, the live sibling of a switch, PIN while pinned), as on the other layouts. */
-.nav-item.on {
-  color: var(--no-amber);
-  outline: 1px solid var(--no-amber);
-}
-/* TGT LIST: a contact's key while it's selected for lock, in the list's lock colour. */
-.nav-item.on.tgt-lock { color: var(--no-tgt-lock); outline-color: var(--no-tgt-lock); }
-/* The SOI cursor — the label SELECT will press. Dark text on the SOI fill; the full-bleed selector
-   keeps that fill from losing to the scrim, which would leave the dark text on a dark pill. */
-.nav-item.cursor,
-.glass.full-bleed .nav-item.cursor {
-  color: var(--no-ink);
-  background: var(--no-soi);
-}
-/* An action this layout can't do yet: shown so the key's meaning is visible, but inert. */
-.nav-item.pending,
-.nav-item:disabled {
-  color: var(--no-gray);
-  cursor: default;
-}
-.nav-item.pending:active,
-.nav-item:disabled:active { opacity: 1; }
-
-/* SLEW armed (issue #103). */
-@keyframes slew-blink { 50% { color: var(--no-amber); outline-color: var(--no-amber); } }
-.nav-item.blink { outline: 1px solid transparent; animation: slew-blink 1s steps(1, end) infinite; }
-@media (prefers-reduced-motion: reduce) { .nav-item.blink { animation: none; color: var(--no-amber); outline-color: var(--no-amber); } }
-
-/* Hover only where a pointer can take it back (see f35.css's note on touch). */
-@media (hover: hover) {
-  .nav-item:hover:not(:disabled):not(.pending) { color: var(--no-ink); background: var(--no-label); }
-  .nav-item.on:hover { color: var(--no-ink); background: var(--no-amber); }
-  .nav-item.on.tgt-lock:hover { background: var(--no-tgt-lock); }
-  .rocker-half:hover:not(:disabled) { color: var(--no-ink); background: var(--no-label); }
-}
-
-/* Shell keys (FULL, PIN, SWAP, split presets): a little dimmer than page labels, so the page's own
-   keys read first. The split presets are drawn as the arrangement they pick. */
-.nav-item.shell-key { font-size: clamp(11px, 2vh, 15px); opacity: 0.85; }
-.split-icon {
-  display: block;
-  width: 26px;
-  height: 20px;
-}
-.split-icon rect { fill: none; stroke: currentColor; stroke-width: 1.5; }
-.split-icon line { stroke: currentColor; stroke-width: 1.5; }
-
-/* ── Rockers ───────────────────────────────────────────────────────────────────────────
-   Each corner holds one rocker: a small caption naming what it does on this page, over its two
-   halves. A blank rocker shows nothing. */
-/* The rocker's cell only holds its place in the grid: its caption and halves are absolute in the
-   glass, placed across the page area's corner by cougar.js placeRockers. */
-.rocker {
-  position: static;
-  min-width: 0;
-  min-height: 0;
-}
-.rocker-caption, .rocker-half { position: absolute; z-index: 2; }
-.rocker-halves { display: contents; }
-.rocker.tl { grid-row: 1; grid-column: 1; }
-.rocker.tr { grid-row: 1; grid-column: 7; }
-.rocker.bl { grid-row: 7; grid-column: 1; }
-.rocker.br { grid-row: 7; grid-column: 7; }
-
-/* A rocker with nothing to do on this page shows nothing, but keeps its buttons in place. */
-.rocker.blank { visibility: hidden; }
-.rocker-caption {
-  font-size: 9px;
-  letter-spacing: 1px;
-  line-height: 1;
-  color: var(--no-label);
-  opacity: 0.7;
-  white-space: nowrap;
-}
-.rocker-half {
-  min-width: 26px;
-  min-height: 22px;
-  padding: 1px 4px;
-  touch-action: manipulation;
-  border: 1px solid rgba(var(--no-label-rgb), 0.35);
-  border-radius: 2px;
-  background: none;
-  appearance: none;
-  font: inherit;
-  font-size: 12px;
-  line-height: 1.2;
-  color: var(--no-label);
-  cursor: pointer;
-}
-.rocker-half:active { opacity: 0.7; }
-.rocker-half:disabled { color: var(--no-gray); border-color: transparent; cursor: default; }
 
 /* ── Profile picker ────────────────────────────────────────────────────────────────────── */
 .picker {
@@ -424,19 +235,36 @@ li.profile-item > .picker-profile { flex: 1; width: auto; }
 .picker-shells { margin-top: 20px; display: flex; gap: 16px; font-size: 12px; }
 .picker-link { color: var(--no-label); opacity: 0.7; }
 
-/* ── Connection-lost banner (issue #79) ─────────────────────────────────────────────────
-   Across the top of the page area, under the top label row. */
+.picker-list li { display: flex; }
+.picker-list .picker-profile { flex: 1; width: auto; }
+.profile-del, .profile-yes, .profile-no {
+  padding: 0 12px;
+  border: 1px solid rgba(var(--no-label-rgb), 0.45);
+  border-left: 0;
+  background: none;
+  color: var(--no-label);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.profile-confirm { flex: 1; padding: 8px 10px; border: 1px solid var(--no-red); color: var(--no-red); }
+.profile-yes { border-color: var(--no-red); color: var(--no-red); }
+@media (hover: hover) {
+  .profile-del:hover, .profile-yes:hover { color: var(--no-ink); background: var(--no-red); }
+  .profile-no:hover { color: var(--no-ink); background: var(--no-label); }
+}
+
+/* ── Connection-lost banner (issue #79) ───────────────────────────────────────────────── */
 .conn-lost-banner {
-  grid-row: 2;
-  grid-column: 2 / 7;
-  align-self: start;
-  position: relative;
+  position: absolute;
+  left: 50%; top: 10%;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
   background: var(--no-panel-bg);
-  border-bottom: 1px solid rgba(var(--no-red-rgb), 0.45);
+  border: 1px solid rgba(var(--no-red-rgb), 0.45);
   color: var(--no-red);
   font-size: 12px;
   letter-spacing: 0.03em;

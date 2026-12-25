@@ -1,4 +1,4 @@
-// The COUGAR layout's MD text pages (cougar-bdf/obj/mis.html): applies CougarMdLayout to the stock
+// The COUGAR layout's MD text pages (cougar-bdf/mis.html): applies CougarMdLayout to the stock
 // page beside it. The stock page script runs unchanged; this sets the sizes as CSS variables
 // (--md-*), marks the short arrangement (body.md-short) for the page's own stylesheet, and
 // auto-scrolls the boxes named by <body data-autoscroll="selector, ..."> (CougarAutoscroll) whenever
@@ -18,9 +18,10 @@
   applyLayout();
 
   // ── auto-scroll ────────────────────────────────────────────────────────────────────────
-  (body.dataset.autoscroll || '').split(',').map(function (sel) { return sel.trim(); }).filter(Boolean)
-    .map(function (sel) { return document.querySelector(sel); }).filter(Boolean)
-    .forEach(function (el) { CougarAutoscroll.attach(el, function () { return layout.fs * 0.9; }); });
+  const boxes = (body.dataset.autoscroll || '').split(',').map(function (sel) { return sel.trim(); }).filter(Boolean)
+    .map(function (sel) { return document.querySelector(sel); }).filter(Boolean);
+  CougarAutoscroll.follow(boxes);
+  boxes.forEach(function (el) { CougarAutoscroll.attach(el, function () { return layout.fs * 0.9; }); });
 
   // The pane's size is this page's viewport, so a split preset or a window change arrives as a resize.
   window.addEventListener('resize', applyLayout);

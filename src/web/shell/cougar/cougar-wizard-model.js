@@ -2,28 +2,30 @@
 // next, and its undo / redo. Pure: no DOM, no plugin, so cougar-wizard-model.test.js pins it in Node.
 // cougar-wizard.js drives it from the plugin's capture results and sends the commands it implies.
 //
-// The wizard walks the 28 inputs once, clockwise round the frame then the four rockers (ORDER, the
-// same names as the plugin's CougarBindStore.Inputs). Each step is bound (a press arrived), or
+// The wizard walks the frame's inputs once, clockwise and then the four rockers (orderFor, with the names
+// of the plugin's CougarBindStore.Inputs). Each step is bound (a press arrived), or
 // skipped: always allowed on a face key, and on a rocker half only if it is already bound (rockers are
 // required, so one can be kept but not left empty). BACK undoes the last step and returns to it; REDO
 // re-applies it. An undone bind reports the button it had before, a redone one the button it got, so
 // the caller can set it back directly.
 (function (root) {
-  const ORDER = [
-    'T1', 'T2', 'T3', 'T4', 'T5', 'R1', 'R2', 'R3', 'R4', 'R5',
-    'B5', 'B4', 'B3', 'B2', 'B1', 'L5', 'L4', 'L3', 'L2', 'L1',
-    'tl-', 'tl+', 'tr-', 'tr+', 'bl-', 'bl+', 'br-', 'br+',
-  ];
+  // `fit` is how many buttons the frame has on each side, and whether it has rockers (cougar-dash.js FIT).
+  function orderFor(fit) {
+    const row = function (side, n) { return Array.from({ length: n }, function (_, i) { return side + (i + 1); }); };
+    return row('T', fit.t).concat(row('R', fit.r), row('B', fit.b).reverse(), row('L', fit.l).reverse(),
+      fit.rk ? ['tl-', 'tl+', 'tr-', 'tr+', 'bl-', 'bl+', 'br-', 'br+'] : []);
+  }
   function isRocker(input) { return /^(tl|tr|bl|br)[-+]$/.test(String(input)); }
 
   function createModel() {
-    let index = 0, history = [], redoStack = [];
+    let order = [], index = 0, history = [], redoStack = [];
     return {
-      // Starts over at the first input.
-      start: function () { index = 0; history = []; redoStack = []; },
+      // Starts over at the first input of an order.
+      start: function (list) { order = list; index = 0; history = []; redoStack = []; },
       // The input to bind now, or null once every input has been visited.
-      current: function () { return index < ORDER.length ? ORDER[index] : null; },
+      current: function () { return index < order.length ? order[index] : null; },
       step: function () { return index; },
+      steps: function () { return order.length; },
       // May the current input be left as it is? `binds` maps input -> button for this profile.
       canSkip: function (binds) {
         const cur = this.current();
@@ -53,7 +55,7 @@
         const e = history.pop();
         if (!e) return null;
         redoStack.push(e);
-        index = ORDER.indexOf(e.input);
+        index = order.indexOf(e.input);
         return e;
       },
       // Re-applies the last undone step and moves past it. Returns it (restore `next` for a bind).
@@ -61,13 +63,13 @@
         const e = redoStack.pop();
         if (!e) return null;
         history.push(e);
-        index = ORDER.indexOf(e.input) + 1;
+        index = order.indexOf(e.input) + 1;
         return e;
       },
     };
   }
 
-  const api = { ORDER: ORDER, isRocker: isRocker, createModel: createModel };
+  const api = { orderFor: orderFor, isRocker: isRocker, createModel: createModel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CougarWizardModel = api;
 })(typeof self !== 'undefined' ? self : this);
