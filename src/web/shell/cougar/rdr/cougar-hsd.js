@@ -1,6 +1,28 @@
 // The COUGAR layout's HSD page (cougar-hsd.html): CougarScope over pages/hsd/hsd.js. The crop follows
 // hsd.js's mode: CEN centres the rings (radius 220 about 300,300), DEP puts ownship low (500) under
 // rings that run the viewBox's full width.
+// Two closer ranges than hsd.js has. Its functions read the lists by index, so the new steps go in front,
+// and the index moves up with them. What it saves and tells the game stays in its own steps: the HSD in the
+// game's cockpit and the other layouts' HSD show their closest range while this one is closer still.
+(function () {
+  const MORE = { cen: [2, 5], dep: [3, 7.5] }, N = MORE.cen.length, KEY = 'noxmfd.cougar.hsd.closer';
+  CEN_RANGE_NM.unshift.apply(CEN_RANGE_NM, MORE.cen);
+  DEP_RANGE_NM.unshift.apply(DEP_RANGE_NM, MORE.dep);
+  rangeIdx += N;
+  // How many steps closer than hsd.js's closest one.
+  let closer = 0;
+  try { closer = Math.max(0, Math.min(N, +sessionStorage.getItem(KEY) || 0)); } catch (_) {}
+  if (rangeIdx === N) rangeIdx -= closer;
+  const stock = saveRange;
+  saveRange = function () {
+    const at = rangeIdx;
+    try { sessionStorage.setItem(KEY, String(Math.max(0, N - at))); } catch (_) {}
+    rangeIdx = Math.max(0, at - N);
+    try { stock(); } finally { rangeIdx = at; }
+  };
+  render();
+})();
+
 CougarScope.init({
   panel: document.querySelector('.hsd-panel'),
   svg: document.querySelector('.hsd-scope'),

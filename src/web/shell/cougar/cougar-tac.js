@@ -6,7 +6,7 @@
   const D = node ? require('./cougar-draw.js') : root.CougarDraw;
   const T = node ? require('./cougar-dash.js') : root.CougarDash;
   const M = node ? require('./tgt/cougar-tac-model.js') : root.CougarTacModel;
-  const { tt, box, pol, lim } = D, { G } = T;
+  const { tt, box, pol } = D, { G } = T;
 
   const TASKS = {
     WEAPON: ['WPN', (e, w) => M.canHit(w, e)],
@@ -17,8 +17,26 @@
     SHIPS:  ['SHIPS', e => e.kind === 'ship'],
   };
   const NM = 1852;
-  const RANGES = { metric: [10, 20, 40, 80].map(v => [v * 1000, v + ' KM', v]), other: [5, 10, 20, 40].map(v => [v * NM, v + ' NM', v]) };
+  const list = (unit, name, own, auto) => ({ own: [[0, 'AUTO', 'AUTO'], ...own.map(v => [v * unit, v + ' ' + name, v])], auto: auto.map(v => [v * unit, v + ' ' + name]) });
+  // `own` is what the player can choose, and `auto` is what AUTO chooses from.
+  const RANGES = { metric: list(1000, 'KM', [5, 10, 30], [5, 10, 15, 20, 30, 40, 60, 80]), other: list(NM, 'NM', [3, 5, 15], [3, 5, 8, 10, 15, 20, 30, 45]) };
   const ranges = d => RANGES[d.live.tac.metric() ? 'metric' : 'other'];
+  // AUTO goes to a closer range only when everyone is well inside it, for this long (ms), so an enemy near
+  // the edge doesn't make the map jump in and out.
+  const INSIDE = 0.85, CALM = 3000;
+  // AUTO: the closest range that shows the nearest enemies of the task, as many as there are buttons.
+  function autoRange(s, d, found, most) {
+    const steps = ranges(d).auto, w = selected(d.live), key = [s.task, w && w.n, d.live.tac.metric()].join(), now = d.shell.now();
+    const near = found.filter(e => !e.old && e.dist <= steps[steps.length - 1][0]).map(e => e.dist).sort((a, b) => a - b), need = near[Math.min(most, near.length) - 1];
+    const fit = share => { const i = steps.findIndex(([v]) => v * share >= need); return i < 0 ? steps.length - 1 : i; };
+    if (s.autoFor !== key) { s.autoFor = key; s.auto = need === undefined ? s.auto ?? 4 : fit(1); s.calm = null; return; }
+    if (need === undefined) { s.calm = null; return; }
+    if (need > steps[s.auto][0]) { s.auto = fit(1); s.calm = null; return; }
+    const closer = fit(INSIDE);
+    if (closer >= s.auto) s.calm = null;
+    else if (s.calm === null) s.calm = now;
+    else if (now - s.calm >= CALM) { s.auto = closer; s.calm = null; }
+  }
   // While the player is jammed, every enemy jumps to a new place twice a second: by up to WILD of its
   // distance, and SIDE radians to the side.
   const WILD = 0.2, SIDE = 0.052;
@@ -70,12 +88,24 @@
       (hot > 2 ? `<path d="M-30-20V-30H-20M20-30H30V-20M30 20V30H20M-20 30H-30V20" class="m-close" ${beat(450)}/>` : '') +
       (hot ? `<g class="m-pulse${hot > 2 ? ' fast' : ''}" ${beat(hot > 2 ? 450 : 900)}>${one}</g>` : one) + (e.locked ? '<circle r="22" class="s-c" stroke-width="3"/>' : '');
   }
+  // The line to its button pulses in step with it: above 100, wider above 200, and fast, flashing white,
+  // above 300.
+  const pulse = e => { const hot = M.hundreds(e.m.score); return hot ? { c: 'hot' + hot, more: beat(hot > 2 ? 450 : 900) } : null; };
   const beam = (x, y, X, Y, c = 'a') => `<path d="M${n1(x)} ${n1(y)}L${n1(X)} ${n1(Y)}" class="m-beam s-${c}"/>`;
   const JET = 'M0-9L2.5-2L9 3L9 5L2.5 3.5L2 7L4 9L-4 9L-2 7L-2.5 3.5L-9 5L-9 3L-2.5-2Z';
 
   // ── The page ────────────────────────────────────────────────────────────────────────────
   const selected = live => live.loadout().find(w => w.n === live.get('loadout').selWeapon) || null;
-  const rangeOf = (s, d) => ranges(d)[s.rng][0];
+  const shown = (s, d) => s.rng ? ranges(d).own[s.rng] : ranges(d).auto[s.auto ?? 4];
+  const rangeOf = (s, d) => shown(s, d)[0];
+  // The rocker goes from AUTO to the next range that is wider or closer than what's shown, and from either
+  // end back to AUTO.
+  const stepRange = (s, d, k) => {
+    const { own } = ranges(d), at = rangeOf(s, d);
+    if (s.rng) { s.rng = (s.rng + k) % own.length; return; }
+    const i = k > 0 ? own.findIndex(([v]) => v > at) : own.reduce((n, [v], j) => v && v < at ? j : n, -1);
+    if (i > 0) s.rng = i;
+  };
   const shake = (s, id, [x, y], R, d) => {
     const tac = d.live.tac;
     if (!tac.jammed()) return null;
@@ -101,12 +131,14 @@
   }
 
   const page = {
-    init: { task: 'WEAPON', page: 0, rng: 1 },
+    init: { task: 'WEAPON', page: 0, rng: 0 },
     plates: true,
     groups: (s, d) => {
-      const tac = d.live.tac, w = selected(d.live), all = tac.list(), bad = tac.threats(), room = Object.values(d.slots()).flat().length, most = room > 34 ? 14 : 10, reach = rangeOf(s, d);
+      const tac = d.live.tac, w = selected(d.live), all = tac.list(), bad = tac.threats(), room = Object.values(d.slots()).flat().length, most = room > 34 ? 14 : 10;
       const near = (a, b) => a.dist - b.dist, locks = all.filter(e => e.locked).sort(near);
-      const fits = s.task === 'THREAT' ? bad : all.filter(e => (s.task !== 'WEAPON' || w) && TASKS[s.task][1](e, w) && e.dist <= reach).sort(near);
+      const found = s.task === 'THREAT' ? bad : all.filter(e => (s.task !== 'WEAPON' || w) && TASKS[s.task][1](e, w)).sort(near);
+      if (!s.rng) autoRange(s, d, found, s.task === 'THREAT' ? found.length : d.capNow || most);
+      const reach = rangeOf(s, d), fits = s.task === 'THREAT' ? bad : found.filter(e => e.dist <= reach);
       // Locked targets stay in every task, after the ones the task asked for. Contacts whose position
       // means nothing anymore come last, unless they're locked.
       const last = e => s.task !== 'THREAT' && e.old && !e.locked;
@@ -135,26 +167,26 @@
         if (on && tac.jammed()) d.live.later(() => { const now = tac.get(e.id); if (now && !now.locked) d.say('NOT LOCKED'); }, 900);
       };
       const show = n => {
-        const got = s.on(s.page % s.pages(n), n).map(e => ({ t: e.name, line: e.id, lc: 'c', c: M.heat(e.m.score).replace('w', 'n'), cur: e.locked, go: lock(e),
+        const got = s.on(s.page % s.pages(n), n).map(e => ({ t: e.name, line: e.id, lc: 'c', c: M.heat(e.m.score).replace('w', 'n'), cur: e.locked, fx: pulse(e), go: lock(e),
           hold: s.task === 'THREAT' && e.m.on ? () => { tac.dismiss(e.id); d.say('DISMISSED'); } : null }));
         // Spare buttons stay blank, so a contact that appears takes one and nothing else moves.
         return [...got, ...Array.from({ length: n - got.length }, () => ({ t: '', off: true, free: true }))];
       };
-      const pages = s.pages(size), away = s.pool.filter(e => e.m.on && !s.on(s.page % pages, size).includes(e)).length, names = Object.keys(TASKS), list = ranges(d);
+      const pages = s.pages(size), away = s.pool.filter(e => e.m.on && !s.on(s.page % pages, size).includes(e)).length, names = Object.keys(TASKS), { own } = ranges(d);
       const set = t => { if (s.task !== t) s.page = 0; s.task = t; };
       const next = { t: 'NEXT', s: `${s.page % pages + 1} of ${pages}`, sc: away ? 'r' : 'n', off: pages < 2, go: () => { s.page = (s.page + 1) % pages; } };
       return [
         G('contacts', 'CONTACTS', 'lr', Array.from({ length: most }, (_, i) => show(i + 1)), { greedy: true, spread: true, tiers: ['lr', 'tb'] }),
         G('task', 'TASK', 'tblr', [[{ t: 'TASK', s: s.task.toLowerCase(), go: () => set(names[(names.indexOf(s.task) + 1) % names.length]) }],
           names.map(t => ({ t, k: TASKS[t][0], cur: s.task === t, go: () => set(t), ...(t === 'THREAT' && bad.length ? { s: bad.length + ' now', sc: 'r' } : {}) }))], { late: true, spread: true, tiers: ['b', 't', 'lr'] }),
-        G('range', 'RANGE', 'tblr', [[{ t: 'RNG', s: list[s.rng][1].toLowerCase(), go: () => { s.rng = (s.rng + 1) % list.length; } }],
-          list.map(([, t, k], i) => ({ t, k: String(k), cur: s.rng === i, go: () => { s.rng = i; } }))], { late: true }),
+        G('range', 'RANGE', 'tblr', [[{ t: 'RNG', s: own[s.rng][1].toLowerCase(), go: () => { s.rng = (s.rng + 1) % own.length; } }],
+          own.map(([, t, k], i) => ({ t, k: String(k), cur: s.rng === i, go: () => { s.rng = i; } }))], { late: true }),
         G('next', 'NEXT', 'tblr', [[next]]),
         G('sel', 'SEL', 'tblr', [[{ t: 'SEL', link: 'sel' }]]),
         d.links('tgp', 'wpn', 'map', 'rwr', 'hsd')];
     },
     // Each contact takes the closest button as things move, so its line is short and easy to follow.
-    nearest: true,
+    nearest: true, numbered: true,
     deal: s => [s.task, s.page].join(),
     shake,
     dots: (s, R, d) => { const { bright, rest, place } = at0(s, R, d); return Object.fromEntries([...bright, ...rest].map(e => [e.id, place(e)])); },
@@ -185,10 +217,10 @@
         tt(R.x + 6, R.y + z * 0.9, title, 'a', 'start', D.fitSize(title, R.w * 0.6, z)) +
         (s.task === 'THREAT' ? tt(R.x + 6, R.y + z * 0.9 + 25, bad.length ? 'HOLD TO DISMISS' : 'NONE NOW', 'n', 'start', 19)
           : tt(R.x + 6, R.y + z * 0.9 + 25, bad.length ? bad.length + (bad.length > 1 ? ' THREATS' : ' THREAT') : locks + ' LOCKED', bad.length ? 'r' : 'n', 'start', 19)) +
-        tt(R.x + R.w - 6, R.y + z * 0.9, ranges(d)[s.rng][1].toLowerCase(), 'w', 'end', z * 0.9) +
+        tt(R.x + R.w - 6, R.y + z * 0.9, shown(s, d)[1].toLowerCase(), 'w', 'end', z * 0.9) +
         (tac.jammed() ? tt(R.x + R.w - 6, R.y + z * 0.9 + 25, 'JAMMED', 'a', 'end', 19) : '');
     },
-    rk: (s, d) => [{ c: 'WPN', f: k => d.live.stepWeapon(k) }, { c: 'RANGE', f: k => { s.rng = lim(s.rng + k, 0, 3); } }],
+    rk: (s, d) => [{ c: 'WPN', f: k => d.live.stepWeapon(k) }, { c: 'RANGE', f: k => stepRange(s, d, k) }],
   };
 
   const api = { page, TASKS, RANGES };

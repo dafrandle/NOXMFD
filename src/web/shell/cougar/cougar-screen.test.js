@@ -280,15 +280,83 @@ SECTIONS.buttons = () => {
   assert.strictEqual(String(log.pop()[1].id), moved);
 }
 {
-  // On the scopes they keep them.
-  const { screen, live } = setup(F5(), one('rwr'));
+  // Each button and the name of its contact have the same number, and a button's never changes.
+  const { screen, live } = setup(F5(), one('tgt')), d = screen.parts[0];
+  let t = 0;
+  screen.now = () => t;
+  screen.states.tgt.task = 'STRIKE'; screen.states.tgt.rng = 3; screen.svg();
+  const all = {}, show = (hdg, n) => { t += 1500; live.take({ type: 'map-frame', data: frame({ hdg, contacts: frame().contacts.filter(c => 'vb'.includes(c.c) && c.k !== 'R_SAM').slice(0, n).map(c => Object.assign(c, { tg: 0, st: false })) }) }, 5 + t / 1000); return screen.svg(); };
+  for (let i = 0; i < 24; i++) {
+    const g = show(i * 15, 8), nos = Object.entries(d.nums);
+    assert.strictEqual(nos.length, 8);
+    for (const [k, no] of nos) {
+      assert.ok(all[k] === undefined || all[k] === no, k + ' changed its number'); all[k] = no;
+      assert.strictEqual(g.split(new RegExp(`>${no}<`)).length - 1, 2, `${no} is at the button and at the name`);
+    }
+  }
+  assert.strictEqual(new Set(Object.values(all)).size, Object.keys(all).length);
+  for (const [n, want] of [[4, 4], [1, 1], [8, 8]]) { show(0, n); assert.strictEqual(Object.keys(d.nums).length, want, `${n} contacts`); }
+}
+{
+  // The line of a high threat on TAC pulses, more with each hundred points.
+  const { screen, live } = setup(F5(), one('tgt')), d = screen.parts[0];
+  screen.states.tgt.task = 'STRIKE'; screen.states.tgt.rng = 3; screen.svg();
+  const id = Object.values(d.K).find(i => i.line !== undefined).line, e = live.tac.get(id);
+  for (const [score, want] of [[100, null], [101, 1], [250, 2], [320, 3], [700, 3]]) {
+    e.m.score = score;
+    const m = /class="wire [^"]*hot(\d)"/.exec(screen.svg());
+    assert.strictEqual(m && +m[1], want, `${score} points`);
+  }
+}
+for (const page of ['rwr', 'rdr', 'hsd']) {
+  // The scopes do the same. Without names the numbers stay, and without lines there are none.
+  const { screen, live } = setup(F5(), one(page)), d = screen.parts[0], s = screen.states[page];
   let t = 0;
   screen.now = () => t;
   screen.svg();
-  const at = () => JSON.stringify(Object.keys(screen.parts[0].K).map(k => [k, screen.parts[0].K[k].line]));
-  const was = at();
-  for (let i = 1; i < 20; i++) { t += 600; live.scopes.rwr.items.forEach(c => { c.x = 1 - c.x; }); screen.svg(); }
-  assert.strictEqual(at(), was);
+  const at = () => JSON.stringify(Object.keys(d.K).map(k => [k, d.K[k].line])), was = at();
+  live.scopes[page].items.forEach(c => { c.x = 1 - c.x; });
+  t += 400; screen.svg();
+  assert.strictEqual(at(), was, page + ': not at once');
+  t += 700;
+  const g = screen.svg(), nos = Object.values(d.nums);
+  assert.notStrictEqual(at(), was, page + ': the closest button');
+  assert.ok(nos.length >= 5, page);
+  for (const no of nos) assert.strictEqual(g.split(new RegExp(`>${no}<`)).length - 1, 2, `${page}: ${no}`);
+  s.names = false;
+  const bare = screen.svg();
+  for (const no of Object.values(d.nums)) assert.strictEqual(bare.split(new RegExp(`>${no}<`)).length - 1, 2, `${page}: ${no} without names`);
+  assert.strictEqual(Object.keys(d.nums).length, nos.length);
+  s.names = true; s.lines = false; screen.svg();
+  assert.deepStrictEqual(d.nums, {}, page + ': no numbers without lines');
+}
+{
+  // AUTO: out at once when an enemy no longer fits, in only after a while, and off when a range is chosen.
+  const { screen, live } = setup(F5(), one('tgt')), d = screen.parts[0], s = screen.states.tgt;
+  let t = 0;
+  screen.now = () => t;
+  const base = frame(), own = base.world, some = base.contacts.filter(c => 'vb'.includes(c.c) && c.k !== 'R_SAM');
+  const put = (...km) => { t += 100; live.take({ type: 'map-frame', data: frame({ contacts: km.map((v, i) => Object.assign({}, some[i % some.length], { id: 900 + i, x: own.x, z: own.z + v * 1000, tg: 0, st: false })) }) }, 5 + t / 1000); screen.svg(); return /(\d+) (km|nm)</.exec(screen.svg())[1]; };
+  s.task = 'STRIKE';
+  assert.strictEqual(s.rng, 0, 'TAC starts in AUTO');
+  assert.strictEqual(put(3, 9), '10');
+  assert.strictEqual(put(3, 11), '15', 'out at once');
+  assert.strictEqual(put(3, 9.5), '15', 'near the edge of the closer range');
+  t += 5000; assert.strictEqual(put(3, 9.5), '15');
+  assert.strictEqual(put(3, 7), '15', 'not in at once');
+  t += 3100; assert.strictEqual(put(3, 7), '10');
+  assert.strictEqual(put(), '10', 'nobody: it stays');
+  assert.strictEqual(put(3, 75), '80');
+  assert.strictEqual(put(3, 300), '80', 'nobody can be shown that far away');
+  t += 3100; assert.strictEqual(put(3, 300), '5');
+  // More enemies than buttons: the closest ones count.
+  assert.strictEqual(put(...Array(20).fill(4), 70), '5');
+  const range = PAGES.tgt.rk(s, d)[1].f, seen = [];
+  assert.strictEqual(put(3, 14), '15');
+  for (const k of [1, 1, -1, -1, -1, -1]) { range(k); seen.push(s.rng); }
+  assert.deepStrictEqual(seen, [3, 0, 2, 1, 0, 2]);
+  s.rng = 1;
+  assert.strictEqual(put(3, 70), '5', 'a chosen range stays');
 }
 {
   // Text from other players can't become markup.

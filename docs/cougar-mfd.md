@@ -93,9 +93,15 @@ HSI, ENG, FUEL, SYS, RTD, SPD, AKF, OBJ, MIS, PAL, BDF, DOC, and an extension's 
 
 - **ADI, HSI, ENG, FUEL** have the buttons to each other in one row that has the same order on all four.
 - **FCR, HSD, RWR**: a line joins each contact to a button, which locks or unlocks it, and its name is
-  beside it. TARGET turns the lines off and NAMES the names, for a clearer picture. A contact keeps its
-  button for as long as it's on the scope. The page reports where its contacts are drawn
-  (`rdr/cougar-scope-link.js`).
+  beside it. TARGET turns the lines and numbers off, and NAMES the names, for a clearer picture. The page
+  reports where its contacts are drawn (`rdr/cougar-scope-link.js`).
+- **Lines, on these three and TAC**: a contact gets the closest button that's free. Once a second it looks
+  for a closer one, and moves only if that makes the lines clearly shorter. For half a second after that, a
+  press on the frame still goes to the contact that had the button. Each button with a line has a number,
+  and so does the name of its contact. A number always belongs to the same button. Where names have no
+  room, the number stays.
+- **HSD** has two closer ranges than the other layouts' HSD: 2 and 5 NM in CEN, 3 and 7.5 in DEP. The HSD
+  in the game's cockpit shows its own closest range meanwhile (`rdr/cougar-hsd.js`).
 - **WPN** arms, steps through the weapons or picks one (when there are enough buttons), and changes the
   mode. FLARES and JAMMER select the countermeasure and use it for as long as the button is held.
 - **OBJ** and **DOC** are drawn on the glass. OBJ folds and opens objectives, DOC zooms and moves.
@@ -210,10 +216,11 @@ the map around the player, whose heading is always at the top; N marks north. Th
 SELECTION, with its filters and presets, is SEL.
 
 - **Tasks**: WEAPON (what the selected weapon can hit), THREAT, AIR, SEAD, STRIKE, SHIPS.
-- Each enemy has a line to a button that locks it: the closest one that's free. Once a second it looks for
-  a closer one, and moves only if that makes the lines clearly shorter. For half a second after that, a
-  press on the frame still goes to the enemy that had the button. FCR, HSD and RWR don't do this.
-- An enemy outside the range sits at the edge of the map, pointing its way.
+- Each enemy has a line to a button that locks it, as on the scopes (Dashboards).
+- **Range**: AUTO, or 5, 10 or 30 km (3, 5 or 15 NM). AUTO shows the task's nearest enemies, as many as
+  there are buttons, from 5 up to 80 km. In THREAT it shows every threat. It goes wider at once when one no
+  longer fits, and closer after everyone has been well inside the closer range for 3 s.
+- A threat or a locked target outside the range sits at the edge of the map, pointing its way.
 - Beside the name: its radar (searching, tracking or locking the player), whether its weapons reach,
   whether it's jamming. `?` means that nothing is known. A missile in the air is drawn with a red line
   from the enemy that fired it.
@@ -224,7 +231,8 @@ SELECTION, with its filters and presets, is SEL.
 **The threat score** (`tgt/cougar-tac-model.js`): an enemy earns points every second for a missile in
 the air, a lock or tracking, jamming, weapons that reach, being near, fast or closing. The score loses a
 fifth of itself every second, so it settles where the two are equal. THREAT lists it from 50 points and
-drops it under 20. The color changes every 20 points; above 100 it pulses, and 200 and 300 add to that.
+drops it under 20. The color changes every 20 points; above 100 it pulses, together with
+its line, and 200 and 300 add to that.
 In THREAT, holding an enemy's button for 0.5 s dismisses it: it's gone for 30 s and earns a tenth less
 for each dismissal.
 
@@ -315,6 +323,7 @@ To check in the game, with a real frame:
 - TAC against live enemies: whether the scores list what is dangerous, the shooter that a missile is
   matched to, and TAC while jammed.
 - The map under TAC: that enemies stand on the right place of it.
+- TAC's AUTO range: whether it changes too often in a fight, or stays too wide.
 - FCR, HSD and RWR: that each line ends on its contact while the scope moves.
 - KEYS: capturing a key and a joystick button, and that the key does nothing else meanwhile.
 - SQUAD, TD and INBOX with a second player.

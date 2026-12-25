@@ -44,7 +44,7 @@
   const HEAT = { a: 0, r: 1, y: 2 };
   const onOff = (s, k, t, short) => ({ t, k: short, on: !!s[k], go: () => { s[k] = !s[k]; } });
   const declutter = s => G('show', 'DISPLAY', 'tblr', [[onOff(s, 'lines', 'TARGET', 'TGT'), onOff(s, 'names', 'NAMES', 'NAME')]]);
-  // A contact keeps its place in this list, and so its button, for as long as it's on the scope. One that
+  // A contact keeps its place in this list, and so has a button, for as long as it's on the scope. One that
   // leaves makes a gap, and the gap goes to a contact that had no button.
   function seat(s, list, size) {
     const by = new Map(list.map(c => [c.id, c]));
@@ -64,9 +64,11 @@
   };
   const scope = (init, more) => Object.assign({
     init: Object.assign({ lines: true, names: true }, init),
+    nearest: true, numbered: true,
     deal: () => 'scope',
     dots: (s, R, d) => Object.fromEntries(d.live.scope(d.page).items.map(c => [c.id, [R.x + c.x * R.w, R.y + c.y * R.h]])),
-    tags: (s, R, d) => s.names && { z: 23, in: inner(R), list: d.live.scope(d.page).items.map(c => ({ id: c.id, t: c.t, on: c.on, c: c.c, keep: c.on ? 1 : 0 })) },
+    // The numbers stay when NAMES is off: they say which button is whose.
+    tags: (s, R, d) => ({ z: 23, in: inner(R), list: d.live.scope(d.page).items.map(c => ({ id: c.id, t: s.names ? c.t : '', on: c.on, c: c.c, keep: s.names ? c.on ? 1 : 0 : 2 })) }),
   }, more);
   const stepRange = (d, k) => { const v = d.live.scope(d.page); d.post('cougar-range', { index: lim(v.range + k, 0, Math.max(0, v.ranges.length - 1)) }); };
   const rangeGroup = d => {

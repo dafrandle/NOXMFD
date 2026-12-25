@@ -82,11 +82,18 @@ html, body {
 /* Text over a page's own picture. */
 #lines svg text, #lines .names text { paint-order: stroke; stroke: var(--no-bg); stroke-width: 5px; stroke-linejoin: round; }
 #lines .names text { stroke-width: 6px; }
-#lines svg text.k { stroke: none; }
+#lines svg text.k, #lines .names text.k { stroke: none; }
 .names { pointer-events: none; }
 /* From a button to its contact. */
 .wire { fill: none; stroke-width: 2.5; stroke-dasharray: 9 7; opacity: 0.6; }
 .wire.on { stroke-width: 4; opacity: 1; }
+/* TAC: the line of a high threat. */
+.wire.hot1 { animation: cg-wire 0.9s ease-in-out infinite; }
+.wire.hot2 { animation: cg-wire2 0.9s ease-in-out infinite; }
+.wire.hot3 { animation: cg-wire2 0.45s ease-in-out infinite, cg-wire-white 0.45s steps(1) infinite; }
+@keyframes cg-wire { 50% { stroke-width: 6; opacity: 1; } }
+@keyframes cg-wire2 { 50% { stroke-width: 10; opacity: 1; } }
+@keyframes cg-wire-white { 50% { stroke: var(--no-white); } }
 /* Shows how long a button still has to be held. --hold is set where it's drawn. */
 .fill { fill: transparent; transform-box: fill-box; transform-origin: 0 0; }
 .fill.go { fill: rgba(var(--no-red-rgb), 0.5); animation: cg-fill var(--hold) linear both; }
@@ -132,6 +139,7 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .m-ping, .m-close, .m-turn, .m-wave { animation: none; }
   .m-pulse, .m-pulse.fast { animation: none; transform: scale(1.5); }
+  .wire.hot1, .wire.hot2, .wire.hot3 { animation: none; stroke-width: 6; opacity: 1; }
   .fill.go { animation-timing-function: steps(4); }
 }
 

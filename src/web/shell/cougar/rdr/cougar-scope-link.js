@@ -18,7 +18,8 @@
       if (!m || !W || !H) return;
       const items = cfg.items().map(function (i) {
         return { id: i.id, t: i.t, c: i.c, on: !!i.on, x: +((m.a * i.x + m.e) / W).toFixed(4), y: +((m.d * i.y + m.f) / H).toFixed(4) };
-      });
+      // HSD's DEP reaches past the page's edges. A contact nobody can see there gets no button.
+      }).filter(function (i) { return i.x >= 0 && i.x <= 1 && i.y >= 0 && i.y <= 1; });
       const msg = Object.assign({ mfd: true, type: 'cougar-scope', items: items }, cfg.more ? cfg.more() : {});
       const text = JSON.stringify(msg);
       if (text === sent) return;

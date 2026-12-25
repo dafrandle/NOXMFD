@@ -424,14 +424,23 @@
         this.wires.push([q.x, q.y, ...e]);
         if (it.off) return '';
         const pt = a => a.map(n => n.toFixed(1)).join(' ');
-        return `<path d="M${pt(from)}L${pt([q.x, q.y])}L${pt(e)}" class="wire s-${it.cur ? it.lc || 'a' : it.c || 'n'}${it.cur ? ' on' : ''}"/>` +
+        return `<path d="M${pt(from)}L${pt([q.x, q.y])}L${pt(e)}" class="wire s-${it.cur ? it.lc || 'a' : it.c || 'n'}${it.cur ? ' on' : ''}${it.fx ? ' ' + it.fx.c : ''}" ${it.fx ? it.fx.more : ''}/>` +
           `<circle cx="${u.toFixed(1)}" cy="${v.toFixed(1)}" r="26" class="blank" data-k="${q.p.k}"/>`;
       }).join('');
     }
+    // The numbers by button, for the ones with a line. A number belongs to the button, not to the contact:
+    // it's always in the same place on the frame.
+    numbers(on) {
+      const ks = 'lrtb'.split('').flatMap(sd => (on[sd] || []).filter(p => p.it.line !== undefined || p.it.free).map(p => p.k));
+      return Object.fromEntries(ks.map((k, i) => [k, i + 1]).filter(([k]) => this.K[k].line !== undefined && !this.K[k].off));
+    }
+    // A number in a box, so it can't be read as part of a name such as 256 Tunguska.
+    badge(x, y, no, z) { const w = wideOf(no, z); return box(x - 3, y - z * 0.8, w + 6, z * 0.96, 'f-w') + tt(x + w / 2, y, no, 'k', 'middle', z); }
     // Puts each name beside its dot, in the spot that best avoids the lines, the other dots, and the
-    // other names. o: { z text size, in rectangle, avoid rectangles, list [{ id, t, c, on, sub, ... }] }.
+    // other names. o: { z text size, in rectangle, avoid rectangles, list [{ id, no, t, c, on, sub, ... }] }.
     names(o, dots) {
       if (!o || !o.list.length) return '';
+      const full = n => [n.no, n.t].filter(Boolean).join(' ');
       const { z, list, avoid = [] } = o, sz = z * 0.8, B = o.in, all = Object.values(o.dots || dots);
       const hit = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
       // Each line as points along it, with the box around them: most names are nowhere near most lines, and
@@ -441,7 +450,7 @@
       const spots = list.map(n => {
         const [x, y] = dots[n.id], out = [];
         const own0 = dots[n.id];
-        const w = Math.max(Math.max(n.t.length * z, (n.sub || '').length * sz) * CH, n.under ? n.under.w(z) : 0) + 4;
+        const w = Math.max(Math.max(full(n).length * z, (n.sub || '').length * sz) * CH, n.under ? n.under.w(z) : 0) + (n.no ? 12 : 4);
         const h = z + (n.sub ? sz + 2 : 0) + (n.under ? n.under.h(z) : 0);
         [n.gap || (n.on ? 27 : 17), 40, 62, 88, 120].forEach((g, ring) => DIRS.forEach(([a, b], i) => {
           const k = b && a ? 0.75 : 1;
@@ -478,12 +487,15 @@
         if (z > 17) return this.names(Object.assign({}, o, { z: z - 2 }), dots);
         // Names that still don't fit are left out, and the ones with the highest `keep` stay the longest.
         const worst = list.map((n, i) => ({ n, w: wrong[i], k: n.keep || 0, c: pick[i].c })).sort((a, b) => b.w - a.w || a.k - b.k || b.c - a.c)[0].n;
+        // The number of its button outlasts the name.
+        if (worst.no && worst.t) return this.names(Object.assign({}, o, { list: list.map(n => n === worst ? Object.assign({}, n, { t: '', under: null, keep: 2 }) : n) }), dots);
         return this.names(Object.assign({}, o, { list: list.filter(n => n !== worst) }), dots);
       }
       this.spot = Object.fromEntries(pick.map((p, i) => [list[i].id, p.i]));
       return `<g class="names">${list.map((n, i) => {
         const { q, a } = pick[i], x = a > 0 ? q[0] : a < 0 ? q[0] + q[2] : q[0] + q[2] / 2, an = a > 0 ? 'start' : a < 0 ? 'end' : 'middle';
-        const name = tt(x, q[1] + z * 0.82, n.t, n.c, an, z);
+        const Y = q[1] + z * 0.82, all = wideOf(full(n), z), l = a > 0 ? x : a < 0 ? x - all : x - all / 2;
+        const name = n.no ? this.badge(l, Y, n.no, z) + (n.t ? tt(l + wideOf(n.no + ' ', z) + 3, Y, n.t, n.c, 'start', z) : '') : tt(x, Y, n.t, n.c, an, z);
         return (n.by ? `<g transform="translate(${n.by.map(v => v.toFixed(1)).join(' ')})">` : '') +
           (n.o < 1 ? `<g opacity="${n.o.toFixed(2)}">${name}</g>` : name) +
           (n.sub ? tt(x, q[1] + z + 2 + sz * 0.82, n.sub, n.sc || 'n', an, sz) : '') +
@@ -496,7 +508,10 @@
       const c = p.it.cur ? p.it.lc || 'a' : p.it.c || 'n', y = p.y, { W, H } = this;
       const [x0, y0, w, h, bx, by, bw, bh] = sd === 'l' ? [0, y - 13, 7, 26, 0, y - 30, 80, 60] : sd === 'r' ? [W - 7, y - 13, 7, 26, W - 80, y - 30, 80, 60]
         : sd === 't' ? [p.at - 13, 0, 26, 7, p.at - 30, 0, 60, 60] : [p.at - 13, H - 7, 26, 7, p.at - 30, H - 60, 60, 60];
-      return `<g data-k="${p.k}">${box(bx, by, bw, bh, 'blank')}${box(x0, y0, w, h, 'f-' + c)}</g>`;
+      // The number sits clear of the line, which starts at the middle of the mark.
+      const no = this.nums[p.k], z = 26, nw = wideOf(no || '', z);
+      const at = sd === 'l' ? [13, y - 9] : sd === 'r' ? [W - 13 - nw, y - 9] : [p.at + 11, sd === 't' ? 34 : H - 14];
+      return `<g data-k="${p.k}">${box(bx, by, bw, bh, 'blank')}${box(x0, y0, w, h, 'f-' + c)}${no ? `<g class="names">${this.badge(...at, no, z)}</g>` : ''}</g>`;
     }
 
     // ── Drawing ───────────────────────────────────────────────────────────────────────────
@@ -546,11 +561,17 @@
         : { x: this.col.l + m, y: top + (this.band.t || m), w: W - this.col.l - this.col.r - 2 * m, h: bot - top - (this.band.t || m) - (this.band.b || m) };
       this.wires = [];
       const dots = def.dots ? def.dots(s, R, this) : null, wires = dots ? this.wire(on, R, dots) : '';
+      const tags = dots && def.tags ? def.tags(s, R, this) : null;
+      this.nums = def.numbered && tags ? this.numbers(on) : {};
       // The pictures under the drawing, which cougar-frames.js puts there.
       this.images = { map: def.backdrop ? def.backdrop(s, R, this) : null, art: def.art ? def.art(s, R, this) : [] };
       let g = (def.under ? def.under(s, R, this, { x: 0, y: top, w: W, h: bot - top }) : '') + wires;
       if (def.draw) g += `<svg x="${R.x}" y="${R.y}" width="${R.w}" height="${R.h}" viewBox="${R.x} ${R.y} ${R.w} ${R.h}">${def.draw(s, R, this)}</svg>`;
-      if (dots && def.tags) g += this.names(def.tags(s, R, this), dots);
+      if (tags) {
+        tags.list.forEach(n => { n.no = this.nums[this.dealt.at[n.id]]; });
+        tags.list = tags.list.filter(n => n.no || n.t);
+        g += this.names(tags, dots);
+      }
       for (const sd in on) on[sd].forEach(p => { g += bare(p) ? this.stub(p, sd) : this.label(p, sd, bleed || def.plates); });
       // Rockers repeat functions that already have buttons, so a frame without them loses nothing.
       this.Rk = {};
