@@ -147,9 +147,11 @@
   // short press acts on release.
   const presses = {};
   const holding = () => Object.values(presses).some(p => p.waits);
-  function down(k) {
+  // `blind` is a press from the frame or the game's cursor, which aims at a button and not at what's drawn.
+  function down(k, blind) {
     if (wizard.active() || presses[k]) return;
     if (queued) draw();   // the last press may have given this button another job
+    if (blind) screen.recall(k);
     const it = screen.item(k);
     if (!it) return;
     const p = presses[k] = {};
@@ -180,7 +182,7 @@
     if (p.waits) screen.press(k);
     changed();
   }
-  const tap = k => { down(k); up(k); };
+  const tap = k => { down(k, true); up(k); };
 
   let mouse = null;
   svg.addEventListener('pointerdown', e => {
@@ -202,7 +204,7 @@
     if (!ev || ev.profile !== profile) return;
     const m = /^([TBLR])(\d+)$/.exec(ev.input || ''), k = m ? m[1].toLowerCase() + (m[2] - 1) : String(ev.input || '');
     if (m && +m[2] > fit[k[0]]) return;
-    if (ev.down) down(k); else up(k);
+    if (ev.down) down(k, true); else up(k);
   }
 
   // ── The game's cursor (SOI). A surface is one part of the glass ─────────────────────────

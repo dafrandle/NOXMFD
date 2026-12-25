@@ -112,8 +112,8 @@
       const last = e => s.task !== 'THREAT' && e.old && !e.locked;
       s.pool = [...fits.filter(e => !last(e)), ...locks.filter(e => !fits.includes(e)), ...fits.filter(last)];
       // That order counts only when the player changes the task or returns to the first page. Until then
-      // everyone keeps their seat, whoever leaves makes a blank one, and whoever arrives takes a blank
-      // one on this page, or goes to the end. A button can't change under a finger.
+      // everyone stays on the page they're on: whoever leaves makes a blank seat, and whoever arrives takes
+      // a blank one on this page, or goes to the end.
       if (!s.seats || s.sat !== s.task || (s.page === 0 && s.seen > 0) || d.seated !== s) s.seats = s.pool.map(e => e.id);
       d.seated = s; s.sat = s.task; s.seen = s.page;
       s.seats = s.seats.map(id => s.pool.some(e => e.id === id) ? id : null);
@@ -153,7 +153,8 @@
         G('sel', 'SEL', 'tblr', [[{ t: 'SEL', link: 'sel' }]]),
         d.links('tgp', 'wpn', 'map', 'rwr', 'hsd')];
     },
-    // The buttons are only dealt out again when the player changes the task or the page.
+    // Each contact takes the closest button as things move, so its line is short and easy to follow.
+    nearest: true,
     deal: s => [s.task, s.page].join(),
     shake,
     dots: (s, R, d) => { const { bright, rest, place } = at0(s, R, d); return Object.fromEntries([...bright, ...rest].map(e => [e.id, place(e)])); },

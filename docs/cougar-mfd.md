@@ -210,9 +210,10 @@ the map around the player, whose heading is always at the top; N marks north. Th
 SELECTION, with its filters and presets, is SEL.
 
 - **Tasks**: WEAPON (what the selected weapon can hit), THREAT, AIR, SEAD, STRIKE, SHIPS.
-- Each enemy has a line to a button that locks it. Its button stays the same while the player turns, and
-  changes only with the task or the page (NEXT). Outside the range it sits on the outer ring, pointing
-  its way.
+- Each enemy has a line to a button that locks it: the closest one that's free. Once a second it looks for
+  a closer one, and moves only if that makes the lines clearly shorter. For half a second after that, a
+  press on the frame still goes to the enemy that had the button. FCR, HSD and RWR don't do this.
+- An enemy outside the range sits at the edge of the map, pointing its way.
 - Beside the name: its radar (searching, tracking or locking the player), whether its weapons reach,
   whether it's jamming. `?` means that nothing is known. A missile in the air is drawn with a red line
   from the enemy that fired it.

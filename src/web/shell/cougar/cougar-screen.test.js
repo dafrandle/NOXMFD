@@ -254,13 +254,40 @@ SECTIONS.buttons = () => {
   assert.ok(keyAt(2, 5) < SEAM && keyAt(3, 5) > SEAM);
 }
 {
-  // Contacts of TAC keep their buttons while the player turns.
-  const { screen, live } = setup(F5(), one('tgt'));
+  // Contacts of TAC take the closest button as the player turns, one step at a time, and stay put otherwise.
+  const { screen, live, log } = setup(F5(), one('tgt')), d = screen.parts[0];
+  let t = 0;
+  screen.now = () => t;
+  screen.states.tgt.task = 'AIR'; screen.svg(); screen.svg();
+  const at = () => Object.fromEntries(Object.keys(d.K).filter(k => d.K[k].line !== undefined).map(k => [d.K[k].line, k]));
+  const turn = hdg => { live.take({ type: 'map-frame', data: frame({ hdg }) }, 1 + t / 1000); screen.svg(); };
+  const lines = () => d.wires.reduce((n, [x, y, u, v]) => n + Math.hypot(u - x, v - y), 0);
+  const was = at(), ids = Object.keys(was);
+  assert.ok(ids.length > 2);
+  for (let i = 0; i < 40; i++) { t += 200; turn(40 + (i % 2)); }
+  assert.deepStrictEqual(at(), was, 'small movements change nothing');
+  t += 100; turn(220);
+  assert.deepStrictEqual(at(), was, 'not at once');
+  const long = lines();
+  t += 1000; turn(220);
+  const next = at(), moved = ids.find(id => next[id] !== was[id] && !live.tac.get(+id).locked);
+  assert.deepStrictEqual(Object.keys(next), ids, 'everyone still has a button');
+  assert.ok(moved && lines() < long * 0.8, `the lines are shorter: ${long.toFixed()} to ${lines().toFixed()}`);
+  // A press just after the change goes to the contact that had the button, and later to the one that has it.
+  t += 200; screen.svg(); screen.recall(was[moved]); screen.press(was[moved]);
+  assert.strictEqual(String(log.pop()[1].id), moved);
+  t += 400; screen.svg(); screen.recall(next[moved]); screen.press(next[moved]);
+  assert.strictEqual(String(log.pop()[1].id), moved);
+}
+{
+  // On the scopes they keep them.
+  const { screen, live } = setup(F5(), one('rwr'));
+  let t = 0;
+  screen.now = () => t;
   screen.svg();
   const at = () => JSON.stringify(Object.keys(screen.parts[0].K).map(k => [k, screen.parts[0].K[k].line]));
-  screen.states.tgt.task = 'AIR'; screen.svg(); screen.svg();
   const was = at();
-  for (let i = 1; i < 20; i++) { live.take({ type: 'map-frame', data: frame({ hdg: 40 + i * 9, world: { x: i * 60, y: 2000, z: 0 } }) }, 1 + i * 0.1); screen.svg(); }
+  for (let i = 1; i < 20; i++) { t += 600; live.scopes.rwr.items.forEach(c => { c.x = 1 - c.x; }); screen.svg(); }
   assert.strictEqual(at(), was);
 }
 {

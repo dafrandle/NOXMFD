@@ -13,6 +13,11 @@
   const SEAM = 0.6;                                   // where a split divides the glass, as a share of its height
   const SIDES = { 100: 'tblr', 60: 'tlr', 40: 'blr' };
   const PINS = 3;                                     // saved views (cougar-views.js)
+  // A page whose contacts take the closest button (`nearest`) looks for closer ones this often (ms), and
+  // moves a contact only if that shortens the lines by this much, so none of them flickers between two.
+  const REDEAL = 1000, CLOSER = 60;
+  // A press this soon (ms) after a move was meant for the contact that had the button.
+  const LATE = 500;
   const HOLD = 500;                                   // ms: a hold, unless the item says otherwise (ms)
   const FIT = { t: 5, l: 5, r: 5, b: 5, rk: true };   // the Cougar's and WinWing's frames
   const MIN_KEYS = 4, MAX_KEYS = 12;
@@ -238,6 +243,11 @@
       else if (it.go) it.go();
       this.tidy();
     }
+    // Gives a button back to the contact that has just moved off it, for the press that is coming now.
+    recall(k) {
+      const was = !this.win && this.late && this.late[k];
+      if (was && this.shell.now() < was.until) this.K[k] = was.it;
+    }
     // A dialogue that finished its job closes by itself.
     tidy() { while (this.win && this.win[this.win.length - 1].done) this.closeWin(); }
 
@@ -365,11 +375,12 @@
       };
       const cost = () => ps.reduce((n, q, i) => n + len(q, its[i]) + 150 * over(q, its[i]) +
         ps.reduce((m, _, j) => m + (j > i && cross(i, j) ? 2000 : 0), 0), 0);
-      // A contact keeps its button until what the page shows changes (`deal`), so a press can't land on
-      // another one because the picture moved.
+      // A contact keeps its button until what the page shows changes (`deal`), or, on a `nearest` page,
+      // until another button is clearly closer.
       const fixed = ps.map(() => false);
       const sig = (this.def.deal ? this.def.deal(this.s, this) : '') + '|' + ps.map(q => q.p.k).join();
-      if (!this.dealt || this.dealt.sig !== sig) this.dealt = { sig, at: {} };
+      const now = this.shell.now();
+      if (!this.dealt || this.dealt.sig !== sig) { this.dealt = { sig, at: {}, t: now }; this.late = {}; }
       [...its].forEach(it => {
         const k = this.dealt.at[it.line];
         if (it.free || k === undefined) return;
@@ -379,7 +390,7 @@
       its.forEach((it, i) => { fixed[i] = !it.free && this.dealt.at[it.line] === ps[i].p.k; });
       // The shortest pairing has no crossings. After that, only swaps that avoid other contacts without
       // causing a crossing are kept.
-      if (fixed.some((f, i) => !f && !its[i].free)) for (const score of [() => ps.reduce((n, q, i) => n + len(q, its[i]), 0), cost]) {
+      const improve = (score, least) => {
         let best = score();
         for (let more = true; more;) {
           more = false;
@@ -387,9 +398,17 @@
             if (fixed[i] || fixed[j] || (its[i].free && its[j].free)) continue;
             [its[i], its[j]] = [its[j], its[i]];
             const c = score();
-            if (c < best - 0.01) { best = c; more = true; } else [its[i], its[j]] = [its[j], its[i]];
+            if (c < best - least) { best = c; more = true; } else [its[i], its[j]] = [its[j], its[i]];
           }
         }
+      };
+      if (fixed.some((f, i) => !f && !its[i].free)) { improve(() => ps.reduce((n, q, i) => n + len(q, its[i]), 0), 0.01); improve(cost, 0.01); }
+      if (this.def.nearest && now - this.dealt.t >= REDEAL) {
+        this.dealt.t = now;
+        const had = [...its];
+        fixed.fill(false);
+        improve(cost, CLOSER);
+        had.forEach((it, i) => { if (it !== its[i] && !it.free) this.late[ps[i].p.k] = { it, until: now + LATE }; });
       }
       this.dealt.at = Object.fromEntries(its.flatMap((it, i) => it.free ? [] : [[it.line, ps[i].p.k]]));
       this.wires = [];

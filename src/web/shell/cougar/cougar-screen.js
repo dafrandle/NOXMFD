@@ -131,6 +131,9 @@
       return it && !it.off ? it : null;
     }
     press(k) { this.owner(k).press(k); }
+    // Before a press from the frame, whose player can't see that a contact has just changed buttons.
+    recall(k) { this.owner(k).recall(k); }
+    now() { return Date.now(); }
     hold(k) {
       const d = this.owner(k), it = d.K[k];
       if (it && it.hold) { it.hold(); d.tidy(); }
