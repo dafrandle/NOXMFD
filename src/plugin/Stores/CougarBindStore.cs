@@ -7,7 +7,7 @@ namespace NOXMFD
 {
     // One Cougar profile's frame binding (docs/cougar-mfd.md, OSB binding): which physical frame it is
     // (CougarFrameLogic.SavedIdentity, "guid|name"; empty = not paired yet) and which of that device's buttons each
-    // of the 28 frame inputs is.
+    // frame input is.
     internal sealed class CougarProfile
     {
         public string Name = string.Empty;
@@ -29,13 +29,11 @@ namespace NOXMFD
     // and SSE threads only read it.
     internal static class CougarBindStore
     {
-        // The 28 frame inputs: the 20 face keys, then each corner rocker's two halves (minus, plus).
-        internal static readonly string[] Inputs =
-        {
-            "T1", "T2", "T3", "T4", "T5", "R1", "R2", "R3", "R4", "R5",
-            "B5", "B4", "B3", "B2", "B1", "L5", "L4", "L3", "L2", "L1",
-            "tl-", "tl+", "tr-", "tr+", "bl-", "bl+", "br-", "br+",
-        };
+        internal const int MaxPerSide = 12;
+        // Every input a frame can have: up to MaxPerSide keys on each side, then each corner rocker's two
+        // halves (minus, plus). How many keys a frame really has is part of the browser's profile, so a
+        // smaller frame just never binds the rest.
+        internal static readonly string[] Inputs = BuildInputs();
         internal const int MaxProfiles = 16;
         internal const int MaxButton = 255;
 
@@ -50,10 +48,19 @@ namespace NOXMFD
 
         private static string FilePath => Path.Combine(ConfigDir ?? ".", "com.roque.NOXMFD.cougar.json");
 
+        private static string[] BuildInputs()
+        {
+            var all = new List<string>();
+            foreach (char side in "TRBL")
+                for (int i = 1; i <= MaxPerSide; i++) all.Add(side.ToString() + i);
+            foreach (string corner in new[] { "tl", "tr", "bl", "br" }) { all.Add(corner + "-"); all.Add(corner + "+"); }
+            return all.ToArray();
+        }
+
         internal static bool IsInput(string? input) => input != null && Array.IndexOf(Inputs, input) >= 0;
         internal static bool IsRocker(string input) => input.Length == 3 && (input[2] == '-' || input[2] == '+');
 
-        // The browser's profile names (CougarOsb.profileName): upper case, A-Z 0-9 space _ -, at most 24.
+        // The browser's profile names (CougarProfile.name in cougar-profile.js): upper case, A-Z 0-9 space _ -, at most 24.
         internal static string? CleanName(string? raw)
         {
             if (raw == null) return null;

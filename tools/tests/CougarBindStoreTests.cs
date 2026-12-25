@@ -30,10 +30,10 @@ namespace NOXMFD.Tests
             CougarBindStore.Bind(profile, input, device, button, force, out _);
 
         [Fact]
-        public void TwentyEightInputs_FaceKeysThenRockerHalves()
+        public void Inputs_TwelveKeysASideThenRockerHalves()
         {
-            Assert.Equal(28, CougarBindStore.Inputs.Length);
-            Assert.Equal(28, new HashSet<string>(CougarBindStore.Inputs).Count);
+            Assert.Equal(56, CougarBindStore.Inputs.Length);
+            Assert.Equal(56, new HashSet<string>(CougarBindStore.Inputs).Count);
             Assert.True(CougarBindStore.IsRocker("tl-"));
             Assert.False(CougarBindStore.IsRocker("T1"));
         }
@@ -115,7 +115,7 @@ namespace NOXMFD.Tests
         [Fact]
         public void BadInput_IsInvalid()
         {
-            Assert.Equal(CougarBindResult.Invalid, Bind("LEFT", "T9", FrameA, 0));
+            Assert.Equal(CougarBindResult.Invalid, Bind("LEFT", "T13", FrameA, 0));
             Assert.Equal(CougarBindResult.Invalid, Bind("LEFT", "T1", "", 0));
             Assert.Equal(CougarBindResult.Invalid, Bind("LEFT", "T1", FrameA, -1));
             Assert.Equal(CougarBindResult.Invalid, Bind("left", "T1", FrameA, 0));
