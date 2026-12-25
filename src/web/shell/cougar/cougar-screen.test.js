@@ -291,7 +291,9 @@ SECTIONS.buttons = () => {
     assert.strictEqual(nos.length, 8);
     for (const [k, no] of nos) {
       assert.ok(all[k] === undefined || all[k] === no, k + ' changed its number'); all[k] = no;
-      assert.strictEqual(g.split(new RegExp(`>${no}<`)).length - 1, 2, `${no} is at the button and at the name`);
+      const both = [...g.matchAll(new RegExp(`class="num (\\w)"[^>]*>${no}<`, 'g'))].map(m => m[1]);
+      assert.strictEqual(both.length, 2, `${no} is at the button and at the name`);
+      assert.strictEqual(both[0], both[1], `${no} has one color`);
     }
   }
   assert.strictEqual(new Set(Object.values(all)).size, Object.keys(all).length);
@@ -329,6 +331,13 @@ for (const page of ['rwr', 'rdr', 'hsd']) {
   assert.strictEqual(Object.keys(d.nums).length, nos.length);
   s.names = true; s.lines = false; screen.svg();
   assert.deepStrictEqual(d.nums, {}, page + ': no numbers without lines');
+}
+{
+  // TAC draws a line from the player to each missile flying at them.
+  const { screen, live } = setup(F5(), one('tgt')), lines = () => screen.svg().split('class="m-in').length - 1;
+  assert.strictEqual(lines(), 0);
+  live.take({ type: 'map-frame', data: frame({ mw: [{ x: 3000, z: 2000, st: 'ARH' }, { x: -90000, z: 0, st: 'IR' }] }) }, 2);
+  assert.strictEqual(lines(), 2);
 }
 {
   // AUTO: out at once when an enemy no longer fits, in only after a while, and off when a range is chosen.

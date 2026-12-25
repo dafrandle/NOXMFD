@@ -18,6 +18,8 @@
   const REDEAL = 1000, CLOSER = 60;
   // A press this soon (ms) after a move was meant for the contact that had the button.
   const LATE = 500;
+  // A button's number is this much larger than the name beside it.
+  const BIG = 1.25;
   const HOLD = 500;                                   // ms: a hold, unless the item says otherwise (ms)
   const FIT = { t: 5, l: 5, r: 5, b: 5, rk: true };   // the Cougar's and WinWing's frames
   const MIN_KEYS = 4, MAX_KEYS = 12;
@@ -435,23 +437,28 @@
       return Object.fromEntries(ks.map((k, i) => [k, i + 1]).filter(([k]) => this.K[k].line !== undefined && !this.K[k].off));
     }
     // A number in a box, so it can't be read as part of a name such as 256 Tunguska.
-    badge(x, y, no, z) { const w = wideOf(no, z); return box(x - 3, y - z * 0.8, w + 6, z * 0.96, 'f-w') + tt(x + w / 2, y, no, 'k', 'middle', z); }
+    // At the button and at the name it has the color of the contact.
+    // x is the left edge of the box, and y the baseline of the number.
+    badge(x, y, no, z, c) { const w = this.badgeW(no, z); return box(x, y - z * 0.84, w, z * 1.02, 'num s-' + c) + tt(x + w / 2, y, no, 'num ' + c, 'middle', z); }
+    badgeW(no, z) { return wideOf(String(no), z) + 8; }
     // Puts each name beside its dot, in the spot that best avoids the lines, the other dots, and the
     // other names. o: { z text size, in rectangle, avoid rectangles, list [{ id, no, t, c, on, sub, ... }] }.
     names(o, dots) {
       if (!o || !o.list.length) return '';
-      const full = n => [n.no, n.t].filter(Boolean).join(' ');
-      const { z, list, avoid = [] } = o, sz = z * 0.8, B = o.in, all = Object.values(o.dots || dots);
+      const { z, list, avoid = [] } = o, big = z * BIG, sz = z * 0.8, B = o.in, all = Object.values(o.dots || dots);
       const hit = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
       // Each line as points along it, with the box around them: most names are nowhere near most lines, and
       // this runs for every spot of every name on every redraw.
       const segs = (this.wires || []).map(([x, y, u, v]) => ({ x0: Math.min(x, u), x1: Math.max(x, u), y0: Math.min(y, v), y1: Math.max(y, v), pts: Array.from({ length: 31 }, (_, i) => [x + (u - x) * i / 30, y + (v - y) * i / 30]) }));
       const DIRS = [[1, 0], [-1, 0], [1, -0.8], [1, 0.8], [-1, -0.8], [-1, 0.8], [0, -1], [0, 1]];
+      // The number's box and the gap after it, and how much taller it makes the first line.
+      const lead = n => n.no ? this.badgeW(n.no, big) + (n.t ? 6 : 0) : 0, more = n => n.no ? big * 1.02 - z : 0;
+      const wide = n => lead(n) + (n.t || '').length * z * CH;
       const spots = list.map(n => {
         const [x, y] = dots[n.id], out = [];
         const own0 = dots[n.id];
-        const w = Math.max(Math.max(full(n).length * z, (n.sub || '').length * sz) * CH, n.under ? n.under.w(z) : 0) + (n.no ? 12 : 4);
-        const h = z + (n.sub ? sz + 2 : 0) + (n.under ? n.under.h(z) : 0);
+        const w = Math.max(wide(n), (n.sub || '').length * sz * CH, n.under ? n.under.w(z) : 0) + 4;
+        const h = z + more(n) + (n.sub ? sz + 2 : 0) + (n.under ? n.under.h(z) : 0);
         [n.gap || (n.on ? 27 : 17), 40, 62, 88, 120].forEach((g, ring) => DIRS.forEach(([a, b], i) => {
           const k = b && a ? 0.75 : 1;
           const q = [a ? x + a * g * k - (a < 0 ? w : 0) : x - w / 2, b ? (b < 0 ? y + b * g * k - h : y + b * g * k) : y - h / 2, w, h];
@@ -494,12 +501,12 @@
       this.spot = Object.fromEntries(pick.map((p, i) => [list[i].id, p.i]));
       return `<g class="names">${list.map((n, i) => {
         const { q, a } = pick[i], x = a > 0 ? q[0] : a < 0 ? q[0] + q[2] : q[0] + q[2] / 2, an = a > 0 ? 'start' : a < 0 ? 'end' : 'middle';
-        const Y = q[1] + z * 0.82, all = wideOf(full(n), z), l = a > 0 ? x : a < 0 ? x - all : x - all / 2;
-        const name = n.no ? this.badge(l, Y, n.no, z) + (n.t ? tt(l + wideOf(n.no + ' ', z) + 3, Y, n.t, n.c, 'start', z) : '') : tt(x, Y, n.t, n.c, an, z);
+        const all = wide(n), l = a > 0 ? x : a < 0 ? x - all : x - all / 2, top = q[1] + more(n), Y = q[1] + more(n) / 2 + z * 0.82;
+        const name = n.no ? this.badge(l, q[1] + big * 0.84, n.no, big, n.c || 'w') + (n.t ? tt(l + lead(n), Y, n.t, n.c, 'start', z) : '') : tt(x, Y, n.t, n.c, an, z);
         return (n.by ? `<g transform="translate(${n.by.map(v => v.toFixed(1)).join(' ')})">` : '') +
           (n.o < 1 ? `<g opacity="${n.o.toFixed(2)}">${name}</g>` : name) +
-          (n.sub ? tt(x, q[1] + z + 2 + sz * 0.82, n.sub, n.sc || 'n', an, sz) : '') +
-          (n.under ? n.under.draw(a > 0 ? x : a < 0 ? x - n.under.w(z) : x - n.under.w(z) / 2, q[1] + z, z) : '') + (n.by ? '</g>' : '');
+          (n.sub ? tt(x, top + z + 2 + sz * 0.82, n.sub, n.sc || 'n', an, sz) : '') +
+          (n.under ? n.under.draw(a > 0 ? x : a < 0 ? x - n.under.w(z) : x - n.under.w(z) / 2, top + z, z) : '') + (n.by ? '</g>' : '');
       }).join('')}</g>`;
     }
     // The end of a line at the edge of the glass, which can also be pressed.
@@ -508,10 +515,11 @@
       const c = p.it.cur ? p.it.lc || 'a' : p.it.c || 'n', y = p.y, { W, H } = this;
       const [x0, y0, w, h, bx, by, bw, bh] = sd === 'l' ? [0, y - 13, 7, 26, 0, y - 30, 80, 60] : sd === 'r' ? [W - 7, y - 13, 7, 26, W - 80, y - 30, 80, 60]
         : sd === 't' ? [p.at - 13, 0, 26, 7, p.at - 30, 0, 60, 60] : [p.at - 13, H - 7, 26, 7, p.at - 30, H - 60, 60, 60];
-      // The number sits clear of the line, which starts at the middle of the mark.
-      const no = this.nums[p.k], z = 26, nw = wideOf(no || '', z);
-      const at = sd === 'l' ? [13, y - 9] : sd === 'r' ? [W - 13 - nw, y - 9] : [p.at + 11, sd === 't' ? 34 : H - 14];
-      return `<g data-k="${p.k}">${box(bx, by, bw, bh, 'blank')}${box(x0, y0, w, h, 'f-' + c)}${no ? `<g class="names">${this.badge(...at, no, z)}</g>` : ''}</g>`;
+      // The number sits clear of the line, which starts at the middle of the mark. It's above it, or below
+      // it where the page has its title.
+      const no = this.nums[p.k], z = 32, nw = no ? this.badgeW(no, z) : 0;
+      const v = y < this.R.y + 66 ? y + 33 : y - 11, at = sd === 'l' ? [10, v] : sd === 'r' ? [W - 10 - nw, v] : [p.at + 8, sd === 't' ? 38 : H - 13];
+      return `<g data-k="${p.k}">${box(bx, by, bw, bh, 'blank')}${box(x0, y0, w, h, 'f-' + c)}${no ? `<g class="names">${this.badge(...at, no, z, this.numColor[p.k] || 'w')}</g>` : ''}</g>`;
     }
 
     // ── Drawing ───────────────────────────────────────────────────────────────────────────
@@ -568,7 +576,8 @@
       let g = (def.under ? def.under(s, R, this, { x: 0, y: top, w: W, h: bot - top }) : '') + wires;
       if (def.draw) g += `<svg x="${R.x}" y="${R.y}" width="${R.w}" height="${R.h}" viewBox="${R.x} ${R.y} ${R.w} ${R.h}">${def.draw(s, R, this)}</svg>`;
       if (tags) {
-        tags.list.forEach(n => { n.no = this.nums[this.dealt.at[n.id]]; });
+        this.numColor = {};
+        tags.list.forEach(n => { const k = this.dealt.at[n.id]; n.no = this.nums[k]; this.numColor[k] = n.c; });
         tags.list = tags.list.filter(n => n.no || n.t);
         g += this.names(tags, dots);
       }

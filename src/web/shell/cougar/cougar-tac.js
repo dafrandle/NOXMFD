@@ -208,6 +208,8 @@
         bright.map(e => { const [x, y, off] = at(e), q = e.lost && !off ? e.drift * k : 0; return q > 16 ? `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(q)}" class="m-drift" opacity="${M.faded(e).toFixed(2)}"/>` : ''; }).join('') +
         // The shooter is drawn even in a task that wouldn't show it.
         shooters.map(e => { const [x, y] = at(e); return beam(x, y, cx, cy, 'r') + (bright.includes(e) ? '' : put(x, y, sign(e, [0, 1], own.hdg))); }).join('') +
+        // From you to each missile flying at you. One beyond the map still has a line pointing its way.
+        tac.missiles().map(m => { const [x, y] = spot(m); return `<path d="M${n1(cx)} ${n1(cy)}L${n1(x)} ${n1(y)}" class="m-in s-r"/>`; }).join('') +
         `<path d="${JET}" transform="translate(${cx} ${cy}) scale(1.8)" class="f-w"/>` +
         rest.map(e => { const [x, y] = at(e); return `<circle cx="${n1(x)}" cy="${n1(y)}" r="6" class="f-n"/>`; }).join('') +
         bright.map(e => { const [x, y, off] = at(e), a = Math.atan2(y - cy, x - cx) * 180 / Math.PI;

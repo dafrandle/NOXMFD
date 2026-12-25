@@ -82,7 +82,8 @@ html, body {
 /* Text over a page's own picture. */
 #lines svg text, #lines .names text { paint-order: stroke; stroke: var(--no-bg); stroke-width: 5px; stroke-linejoin: round; }
 #lines .names text { stroke-width: 6px; }
-#lines svg text.k, #lines .names text.k { stroke: none; }
+#lines svg text.k, #lines .names text.k, #lines .names text.num { stroke: none; }
+rect.num { fill: var(--no-bg); stroke-width: 2; }
 .names { pointer-events: none; }
 /* From a button to its contact. */
 .wire { fill: none; stroke-width: 2.5; stroke-dasharray: 9 7; opacity: 0.6; }
@@ -121,6 +122,7 @@ html, body {
 .m-ring { fill: none; stroke: var(--cg-n); stroke-width: 2; stroke-dasharray: 12 10; opacity: 0.75; }
 .m-drift { fill: none; stroke: var(--cg-n); stroke-width: 2; stroke-dasharray: 3 6; }
 .m-beam { stroke-width: 16; stroke-linecap: round; opacity: 0.2; fill: none; }
+.m-in { stroke-width: 2.5; }
 .m-msl { stroke: var(--no-bg); stroke-width: 1.5; }
 .m-msl .s-r { stroke: var(--no-red); }
 .m-ping { fill: none; stroke: var(--no-red); stroke-width: 3; animation: cg-ping 1.2s ease-out infinite; }

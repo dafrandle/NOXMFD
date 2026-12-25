@@ -98,7 +98,7 @@ HSI, ENG, FUEL, SYS, RTD, SPD, AKF, OBJ, MIS, PAL, BDF, DOC, and an extension's 
 - **Lines, on these three and TAC**: a contact gets the closest button that's free. Once a second it looks
   for a closer one, and moves only if that makes the lines clearly shorter. For half a second after that, a
   press on the frame still goes to the contact that had the button. Each button with a line has a number,
-  and so does the name of its contact. A number always belongs to the same button. Where names have no
+  and so does the name of its contact, both in the contact's color. A number always belongs to the same button. Where names have no
   room, the number stays.
 - **HSD** has two closer ranges than the other layouts' HSD: 2 and 5 NM in CEN, 3 and 7.5 in DEP. The HSD
   in the game's cockpit shows its own closest range meanwhile (`rdr/cougar-hsd.js`).
@@ -222,8 +222,8 @@ SELECTION, with its filters and presets, is SEL.
   longer fits, and closer after everyone has been well inside the closer range for 3 s.
 - A threat or a locked target outside the range sits at the edge of the map, pointing its way.
 - Beside the name: its radar (searching, tracking or locking the player), whether its weapons reach,
-  whether it's jamming. `?` means that nothing is known. A missile in the air is drawn with a red line
-  from the enemy that fired it.
+  whether it's jamming. `?` means that nothing is known. A missile flying at the player is drawn with
+  a wide, faint red line from the enemy that fired it, and a thin one from the player to the missile.
 - An enemy that's no longer seen stays where it was, fading as it may have moved. While the player is
   jammed, positions jump about. Both follow the jamming signal alone, so they work whether or not the
   telemetry still sends positions.
