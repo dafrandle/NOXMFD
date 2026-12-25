@@ -32,6 +32,9 @@
   const DISPLAY = {
     brightness: { min: 0.2, max: 1.3, step: 0.1, def: 1 },
     contrast:   { min: 0.5, max: 1.5, step: 0.1, def: 1 },
+    // For TGP's camera picture alone, on top of the two above. A night picture needs more than a page does.
+    tgpBrightness: { min: 0.5, max: 2.5, step: 0.1, def: 1 },
+    tgpContrast:   { min: 0.5, max: 2, step: 0.1, def: 1 },
   };
   function stepDisplay(kind, value, dir) {
     const d = DISPLAY[kind], v = typeof value === 'number' && isFinite(value) ? value : d.def;

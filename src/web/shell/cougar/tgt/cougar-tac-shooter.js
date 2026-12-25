@@ -32,14 +32,14 @@
   const dist = function (a, b) { return Math.hypot(a.x - b.x, a.z - b.z); };
   const fall = function (v, full, none) { return Math.min(1, Math.max(0, (none - v) / (none - full))); };
 
-  // How well `enemy` {x, z, t, c, tier} fits as the shooter of `m` {x, z, h, weapon, seeker}.
+  // How well `enemy` {x, z, t, k, c, tier} fits as the shooter of `m` {x, z, h, weapon, seeker}.
   function fit(m, enemy, own) {
     const away = dist(m, enemy);
     const back = Math.atan2(enemy.x - m.x, enemy.z - m.z) * 180 / Math.PI - (m.h + 180);
     const off = Math.abs(((back % 360) + 540) % 360 - 180);
     const place = Math.max(fall(away, NEAR, NEAR_END), LINE_FIT * fall(off, LINE, LINE_END));
 
-    const usual = Data.typical(enemy.t), missile = Data.MISSILES[m.weapon];
+    const usual = Data.typical(enemy.t, enemy.k), missile = Data.MISSILES[m.weapon];
     let carries = 1, range = missile ? missile[0] : usual ? usual.maxRange : Infinity;
     if (!usual) carries = UNUSUAL;
     else if (missile && usual.missiles.indexOf(m.weapon) < 0) carries = enemy.c === 'a' ? UNUSUAL : 0;
@@ -76,7 +76,7 @@
       // While the picture is jammed the frame has no enemies: go on with the last ones.
       if (!frame.pjam) enemies = contacts.filter(function (c) { return c.c !== 'm'; });
       const known = function () {
-        return enemies.map(function (c) { return { id: c.id, t: c.t, c: c.c, x: c.x, z: c.z, tier: tiers.get(c.id) }; });
+        return enemies.map(function (c) { return { id: c.id, t: c.t, k: String(c.k || '').toUpperCase(), c: c.c, x: c.x, z: c.z, tier: tiers.get(c.id) }; });
       };
       const add = function (key, m) {
         const track = { key: key, weapon: m.weapon, seeker: m.seeker, by: pick(m, known(), own) };

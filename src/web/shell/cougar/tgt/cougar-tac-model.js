@@ -46,8 +46,10 @@
   const faded = function (e) { return e.lost ? 1 - (1 - FAINT) * lim(e.drift / DRIFT, 0, 1) : 1; };
 
   function pointsFor(e) {
-    const t = trust(e), w = e.weapon.points;
-    return Math.max(0, (e.msl ? PT.msl : e.lock ? PT.lock : e.track ? PT.track : 0) + (e.jam ? PT.jam : 0) + (w > 0 ? w * t : w) +
+    // Something on the ground without a weapon against aircraft, such as a radar station, can watch the
+    // player but not attack.
+    const t = trust(e), w = e.weapon.points, armed = e.kind === 'air' || w >= 0;
+    return Math.max(0, (e.msl ? PT.msl : !armed ? 0 : e.lock ? PT.lock : e.track ? PT.track : 0) + (e.jam ? PT.jam : 0) + (w > 0 ? w * t : w) +
       t * (PT.near * lim(1 - e.dist / FAR, 0, 1) + PT.speed * lim(e.speed / FAST, 0, 1) + PT.closing * lim(e.closing / FAST, 0, 1)));
   }
   function scoreStep(m, points, dt) {
@@ -115,15 +117,15 @@
         e.search = tier === 0; e.track = tier === 1; e.lock = tier === 2;
         e.jam = known.jamming === true || (!!frame.pjb && frame.pjb === id);
         e.msl = shooters.has(id);
-        const usual = Data.typical(e.name);
+        const usual = Data.typical(e.name, e.sub);
         const guided = usual && usual.missiles.some(function (m) { return Data.MISSILES[m][1] !== 'IR'; });
         e.radar = known.radar !== null ? known.radar : e.radar || tier >= 0 || RADAR_KINDS.indexOf(e.sub) >= 0 || !!guided;
         const away = Data.facingAway({ c: e.c, st: e.lost, h: e.h, x: e.x, z: e.z }, own);
-        e.weapon = Data.weaponPoints(known, e.name, e.dist, e.closing, away);
+        e.weapon = Data.weaponPoints(known, e.name, e.dist, e.closing, away, e.sub);
         e.range = !e.lost && e.weapon.inRange;
         e.far = !e.lost && !e.range && e.weapon.points > 0;
         // It could have come close enough, or nobody knows what it carries.
-        e.maybe = e.lost ? Data.weaponPoints(known, e.name, Math.max(0, e.dist - e.drift), e.closing, false).inRange
+        e.maybe = e.lost ? Data.weaponPoints(known, e.name, Math.max(0, e.dist - e.drift), e.closing, false, e.sub).inRange
           : !usual && known.missiles === null && known.gun === null && (e.kind === 'air' || e.kind === 'sam');
         const m = memo(id), was = m.on, p = pointsFor(e);
         for (let t = 0; t < dt - 1e-6; t += TICK) scoreStep(m, p, Math.min(TICK, dt - t));

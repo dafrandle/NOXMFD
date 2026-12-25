@@ -35,4 +35,6 @@ let v = 1;
 for (let i = 0; i < 30; i++) v = P.stepDisplay('brightness', v, -1);
 assert.strictEqual(v, 0.2);
 assert.strictEqual(P.stepDisplay('contrast', undefined, 1), 1.1);
+// Profiles saved before TGP had its own start at no change.
+assert.strictEqual(P.stepDisplay('tgpBrightness', undefined, 0), 1);
 console.log('cougar-profile: all checks passed');

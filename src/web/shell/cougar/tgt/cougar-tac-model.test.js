@@ -23,6 +23,20 @@ function run(m, secs, f, from) { for (let t = 0; t <= secs + 1e-6; t += 0.1) m.u
   assert.ok(m.get(1).m.score > 0 && m.get(1).m.score < settled, 'it earns less after a dismissal');
 }
 
+// A radar without weapons is no threat, whether or not the table has it, even close by and with a lock.
+for (const radar of [{ t: 'Radar Station', c: 'b', k: '' }, { t: 'Watchtower X', c: 'b', k: 'RDR' }, { t: 'HLT Radar Truck', c: 'g', k: 'RDR' }]) {
+  const m = T.createModel(), c = Object.assign({ id: 3, f: 2, x: 500, z: 0, h: 0 }, radar);
+  run(m, 30, () => frame([c], { rwr: [{ id: 3, tr: 2 }] }), 0);
+  assert.deepStrictEqual(m.threats(), [], radar.t);
+  assert.ok(!m.get(3).maybe && m.get(3).radar, radar.t);
+}
+// An unknown air defense with a lock still is.
+{
+  const m = T.createModel();
+  run(m, 30, () => frame([{ id: 3, t: 'Modded SAM', c: 'g', k: 'R_SAM', f: 2, x: 500, z: 0, h: 0 }], { rwr: [{ id: 3, tr: 2 }] }), 0);
+  assert.strictEqual(m.threats().length, 1);
+}
+
 // The points stop and the threat leaves.
 {
   const m = T.createModel();

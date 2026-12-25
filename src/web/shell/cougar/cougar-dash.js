@@ -190,7 +190,7 @@
         climb(groups.filter(g => g.late));
         climb(groups.filter(g => g.end));
       }
-      const menu = { t: 'MENU', s: this.shell.nameOf(this.page), kind: 'menu', go: () => this.openMenu() };
+      const menu = { t: 'MENU', s: this.shell.nameOf(this.page), kind: 'menu', go: () => this.openMenu(), hold: () => this.shell.back(this) };
       const on = this.seat(got, slots, menu);
       this.seatFixed(on);
       this.pick = pick;
@@ -581,6 +581,7 @@
         tags.list = tags.list.filter(n => n.no || n.t);
         g += this.names(tags, dots);
       }
+      if (def.over) g += def.over(s, R, this);
       for (const sd in on) on[sd].forEach(p => { g += bare(p) ? this.stub(p, sd) : this.label(p, sd, bleed || def.plates); });
       // Rockers repeat functions that already have buttons, so a frame without them loses nothing.
       this.Rk = {};

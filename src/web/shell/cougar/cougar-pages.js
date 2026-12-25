@@ -106,12 +106,14 @@
       const send = (cmd, args) => () => d.live.send(cmd, args);
       return [G('zoom', 'ZOOM', 'bt', [[act('ZOOM −', () => zoomPod(d, -1), { k: 'Z−', repeat: REPEAT }), act('ZOOM +', () => zoomPod(d, 1), { k: 'Z+', repeat: REPEAT })]]),
         G('aim', 'AIM', 'tlr', [[{ t: 'MAN', on: man, go: send('tgp.manual-toggle') }, { t: 'TRK', on: man && !!data.pointTrack, dis: need, go: send('tgp.point-track') }, act('CENTER', send('tgp.manual-reset'), { k: 'CTR', dis: need })]], { fold: true }),
+        G('cfg', 'CFG', 'blrt', [[{ t: 'CFG', link: 'tgpcfg' }]]),
         G('mark', 'MARK', 'tlrb', [[act('MARK', () => { d.live.send('tgp.mark-steerpoint'); d.say('MARKED AS A STEER POINT'); })]]),
+        // TGP CFG has this one too, for a part with no room for it.
         G('view', 'VIEW', 'rlb', [[{ t: 'WIDE', on: !stv, go: send('tgp.view.set', { on: !stv }) }],
-          [{ t: 'WIDE', cur: !stv, go: send('tgp.view.set', { on: false }) }, { t: 'SINGLE', k: 'SNGL', cur: stv, go: send('tgp.view.set', { on: true }) }]]),
+          [{ t: 'WIDE', cur: !stv, go: send('tgp.view.set', { on: false }) }, { t: 'SINGLE', k: 'SNGL', cur: stv, go: send('tgp.view.set', { on: true }) }]], { late: true, opt: true }),
         G('look', 'PICTURE', 'lrb', [[{ t: 'IR', on: ir, go: send('tgp.ir.set', { on: !ir }) }],
-          [{ t: 'COLOR', cur: seen && !ir, go: send('tgp.ir.set', { on: false }) }, { t: 'IR', cur: ir, go: send('tgp.ir.set', { on: true }) }]]),
-        d.links('tgt', 'tgpcfg', 'sel', 'map', 'wpn', 'rwr')];
+          [{ t: 'COLOR', cur: seen && !ir, go: send('tgp.ir.set', { on: false }) }, { t: 'IR', cur: ir, go: send('tgp.ir.set', { on: true }) }]], { late: true }),
+        d.links('tgt', 'sel', 'map', 'wpn', 'rwr')];
     },
     rk: (s, d) => [null, { c: 'ZOOM', repeat: REPEAT, f: k => zoomPod(d, k) }],
   };

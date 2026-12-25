@@ -20,24 +20,31 @@
     // `pages` always has two entries. In full view, `at` says which one shows, and the other one comes
     // back when the glass is split again.
     set(v) {
+      const was = this.pages && [...this.pages], back = this.back || [null, null];
       this.pages = v ? [...v.pages] : [this.home, this.home];
       this.split = !!(v && v.split);
       this.at = v && v.at === 1 ? 1 : 0;
+      this.back = back;
+      if (was) was.forEach((p, i) => this.left(i, p));
     }
+    // The page each slot showed before, for MENU held down. MAIN isn't one: it's only where pages are picked.
+    left(slot, page) { if (page !== this.pages[slot] && page !== this.home) this.back[slot] = page; }
+    before(i) { return this.back[this.split ? i : this.at]; }
     get show() { return this.split ? [...this.pages] : [this.pages[this.at]]; }
 
     // ── Changing it. `i` is the part, 0 the upper (or only) one ───────────────────────────
     open(i, page) {
-      const slot = this.split ? i : this.at;
+      const slot = this.split ? i : this.at, was = [...this.pages];
       // Already in the other part: the two trade places.
       if (this.pages[1 - slot] === page && page !== this.home) this.pages[1 - slot] = this.pages[slot];
       this.pages[slot] = page;
+      was.forEach((p, n) => this.left(n, p));
     }
     toggle(i) {
       if (this.split) this.at = i;
       this.split = !this.split;
     }
-    swap() { this.pages.reverse(); }
+    swap() { this.pages.reverse(); this.back.reverse(); }
 
     // ── Saved views ───────────────────────────────────────────────────────────────────────
     view() { return { split: this.split, at: this.at, pages: [...this.pages], show: this.show }; }
@@ -87,6 +94,7 @@
     }
     apply(state) {
       this.set(this.unpack(state));
+      this.back = [null, null];
       // Before there were three saved views there was one pin.
       const saved = state && Array.isArray(state.views) ? state.views : state && state.pinnedLayout ? [state.pinnedLayout] : [];
       this.pins = [];

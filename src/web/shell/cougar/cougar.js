@@ -40,7 +40,7 @@
   // A new profile starts with the frame's setup. The mark stays until that ends, so a reload doesn't skip it.
   let settingUp = !stored || saved.setup === true;
   const fit = T.cleanFit(saved.fit), display = {};
-  ['brightness', 'contrast'].forEach(k => { display[k] = Profile.stepDisplay(k, (saved.display || {})[k], 0); });
+  Object.keys(Profile.DISPLAY).forEach(k => { display[k] = Profile.stepDisplay(k, (saved.display || {})[k], 0); });
 
   let saveTimer = null;
   function save() {
@@ -70,6 +70,7 @@
     size: () => [stage.clientWidth, stage.clientHeight],
     added: (page, f) => wireLayoutKeydown(f),
     loaded(page) {
+      if (page === 'tgp') applyDisplay();
       if (page === 'akf') frames.post('akf', { action: 'cougar-akf-view', view: screen.states.akf.view });
       if (cursorTarget && frames.window(page) === cursorTarget) frames.post(page, { action: 'cursor-focus', on: true });
     },
@@ -104,8 +105,14 @@
 
   // ── The glass ───────────────────────────────────────────────────────────────────────────
   const percent = kind => Math.round(display[kind] * 100) + '%';
-  function applyDisplay() { ['brightness', 'contrast'].forEach(k => glass.style.setProperty('--' + k, String(display[k]))); }
+  function applyDisplay() {
+    ['brightness', 'contrast'].forEach(k => glass.style.setProperty('--' + k, String(display[k])));
+    // Only the camera picture: the page's own text keeps its look.
+    const w = frames.window('tgp'), img = w && w.document.getElementById('tgp-img');
+    if (img) img.style.filter = display.tgpBrightness === 1 && display.tgpContrast === 1 ? '' : `brightness(${display.tgpBrightness}) contrast(${display.tgpContrast})`;
+  }
   function stepDisplay(kind, dir) { display[kind] = Profile.stepDisplay(kind, display[kind], dir); applyDisplay(); saveSoon(); }
+  function resetDisplay(...kinds) { kinds.forEach(k => { display[k] = Profile.DISPLAY[k].def; }); applyDisplay(); saveSoon(); }
 
   // The drawing takes the shape of the window, so nothing in it is distorted.
   function resize() {
@@ -286,7 +293,7 @@
     fit: () => fit, setFit, setUp: () => wizard.startSetup(), lineUp: () => wizard.startAlign(),
     frame: frameState, bind: () => wizard.startBind(), pair: () => wizard.startPair(),
     profile: () => profile, profiles: () => Profile.list(localStorage), useProfile: openProfile, deleteProfile,
-    display: kind => Math.round(display[kind] * 100), stepDisplay,
+    display: kind => Math.round(display[kind] * 100), stepDisplay, resetDisplay,
     setStyle(name) { setStyle(name); location.href = name === 'f35' ? '/f35' : '/'; },
     layout(op, item, name) {
       if (op === 'load') { try { applyLayout(JSON.parse(item.data)); } catch (e) { LayoutStore.warn('loading ' + item.name)(e); } }

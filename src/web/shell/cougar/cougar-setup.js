@@ -177,12 +177,13 @@
     };
   };
 
-  // A list of settings and one button for each value. `reset` puts them all back.
-  const settings = (title, rows, reset) => (s, m) => {
+  // A list of settings and one button for each value. `reset` puts them all back, and `also` what the
+  // game doesn't keep.
+  const settings = (title, rows, reset, also) => (s, m) => {
     const cfg = m.live.list('rates');
     if (!cfg) return reading(title);
-    const all = rows(cfg, (group, args) => { m.live.edit('rates', 'rates.set', Object.assign({ group }, args)); }), i = picked(s, all.length + 1);
-    return { title, lines: [...all, { t: 'DEFAULTS', d: 'Put these settings back to normal.' }], acts: all[i] ? all[i].acts : [{ t: 'RESET', hold: true, go: () => { Object.keys(reset).forEach(g => m.live.send('rates.set', Object.assign({ group: g }, reset[g]))); m.live.later(() => m.live.load('rates'), 300); m.say('DEFAULTS RESTORED'); } }], tr: all[i] && all[i].tr };
+    const all = rows(cfg, (group, args) => { m.live.edit('rates', 'rates.set', Object.assign({ group }, args)); }, m), i = picked(s, all.length + 1);
+    return { title, lines: [...all, { t: 'DEFAULTS', d: 'Put these settings back to normal.' }], acts: all[i] ? all[i].acts : [{ t: 'RESET', hold: true, go: () => { Object.keys(reset).forEach(g => m.live.send('rates.set', Object.assign({ group: g }, reset[g]))); if (also) also(m); m.live.later(() => m.live.load('rates'), 300); m.say('DEFAULTS RESTORED'); } }], tr: all[i] && all[i].tr };
   };
   const word = on => ({ r: on ? 'ON' : 'OFF', rc: on ? 'g' : 'n' }), toggle = on => ({ on, wname: on ? 'on' : 'off' });
   NEEDS.mapcfg = NEEDS.tgpcfg = ['rates'];
@@ -193,12 +194,16 @@
     { t: 'PLAYER NAMES', ...word(!!c.mapShowPlayerNames), d: 'Label every aircraft flown by a player.', acts: onOff(!!c.mapShowPlayerNames, on => { c.mapShowPlayerNames = on; set('mapShowPlayerNames', toggle(on)); }) },
   ], { fast: { hz: 10 }, contact: { hz: 4 }, mapCallsignColors: toggle(true), mapShowPlayerNames: toggle(false) });
   const LEVEL = { native: 'LOW', low: 'LOW', mid: 'MID', high: 'HIGH' };
-  P.tgpcfg = settings('TGP SETTINGS', (c, set) => [
+  const TGP_LOOK = [['tgpBrightness', 'BRIGHTNESS'], ['tgpContrast', 'CONTRAST']];
+  const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%';
+  P.tgpcfg = settings('TGP SETTINGS', (c, set, m) => [
+    ...TGP_LOOK.map(([id, t]) => ({ t, r: signed(m.live.host.display(id) - 100), rc: 'a', d: 'Of the camera picture on this screen, on top of the screen\'s own.', tr: { c: t, a: '−', b: '+', f: k => m.live.host.stepDisplay(id, k) } })),
+    { t: 'VIEW', r: m.live.get('tgp').stv ? 'SINGLE' : 'WIDE', rc: 'a', d: 'WIDE takes in every locked target, SINGLE looks at one.', acts: choices(!!m.live.get('tgp').stv, [[false, 'WIDE'], [true, 'SINGLE']], on => m.live.send('tgp.view.set', { on })) },
     { t: 'REFRESH RATE', r: c.tgpHz + ' HZ', rc: 'a', d: c.tgpHz > 15 ? 'Above 15 Hz, many PCs drop frames.' : 'How often the camera picture updates.', dc: c.tgpHz > 15 ? 'a' : 'n', acts: choices(c.tgpHz, [5, 10, 15, 30, 60], hz => { c.tgpHz = hz; set('tgp', { hz }); }) },
     { t: 'RESOLUTION', r: LEVEL[c.tgpResolution], rc: 'a', d: 'LOW uses the game\'s own camera. MID and HIGH draw a second picture, which costs frame rate.', acts: choices(c.tgpResolution, [['native', 'LOW'], ['mid', 'MID'], ['high', 'HIGH']], v => { c.tgpResolution = v; set('tgpResolution', { wname: v }); }) },
     { t: 'QUALITY', r: LEVEL[c.tgpJpegQuality], rc: 'a', d: 'How hard the picture is compressed.', acts: choices(c.tgpJpegQuality, [['low', 'LOW'], ['mid', 'MID'], ['high', 'HIGH']], v => { c.tgpJpegQuality = v; set('tgpJpegQuality', { wname: v }); }) },
     { t: 'HIDE COCKPIT FEED', ...word(!!c.tgpSuppressNative), d: 'Show the camera only here, not in the cockpit.', acts: onOff(!!c.tgpSuppressNative, on => { c.tgpSuppressNative = on; set('tgpSuppressNative', toggle(on)); }) },
-  ], { tgp: { hz: 15 }, tgpResolution: { wname: 'native' }, tgpJpegQuality: { wname: 'mid' }, tgpSuppressNative: toggle(false) });
+  ], { tgp: { hz: 15 }, tgpResolution: { wname: 'native' }, tgpJpegQuality: { wname: 'mid' }, tgpSuppressNative: toggle(false) }, m => m.live.host.resetDisplay(...TGP_LOOK.map(([id]) => id)));
 
   // ── Themes ──────────────────────────────────────────────────────────────────────────────
   // A color is changed by hue, saturation and lightness, because a frame has no color picker.

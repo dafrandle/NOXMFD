@@ -78,6 +78,11 @@
       this.views.open(i, id);
       this.build(menus);
     }
+    // The page this part showed before. Doing it again returns, so it goes back and forth between two pages.
+    back(d) {
+      const page = this.views.before(this.index(d));
+      if (page && this.pages[page]) this.open(d, page); else this.say(d, 'NO PREVIOUS PAGE YET');
+    }
     toggle(d) {
       const i = this.index(d), menu = d.menu ? d.win : null, wasSplit = this.split;
       this.views.toggle(i);

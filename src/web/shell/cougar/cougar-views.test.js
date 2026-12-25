@@ -50,6 +50,27 @@ assert.deepStrictEqual(views().show, ['main']);
   assert.match(v.save(), /3 VIEWS ARE SAVED/);
 }
 
+// The page before, for each part.
+{
+  const v = views({ pages: ['main'] });
+  v.open(0, 'map');
+  assert.strictEqual(v.before(0), null, 'MAIN is not a page to go back to');
+  v.open(0, 'rwr'); v.open(0, 'rwr');
+  assert.strictEqual(v.before(0), 'map');
+  v.open(0, v.before(0));
+  assert.deepStrictEqual([v.show[0], v.before(0)], ['map', 'rwr'], 'back and forth');
+  v.toggle(0); v.open(1, 'wpn'); v.open(1, 'avn');
+  assert.deepStrictEqual([v.before(0), v.before(1)], ['rwr', 'wpn'], 'each part has its own');
+  v.swap();
+  assert.deepStrictEqual([v.before(0), v.before(1)], ['wpn', 'rwr']);
+  // PIN changes the page too, and a loaded layout starts clean.
+  const p = views({ pages: ['map'], views: [{ pages: ['tgt'] }] });
+  assert.strictEqual(p.next(), '');
+  assert.strictEqual(p.before(0), 'map');
+  p.apply({ pages: ['rwr'] });
+  assert.strictEqual(p.before(0), null);
+}
+
 // Saving and loading.
 {
   const v = views({ splitMode: true, splitVariant: 'tw', pages: ['map', 'rwr'], views: [{ splitMode: false, pages: ['tgt'] }, { splitMode: true, splitVariant: 'tw', pages: ['wpn', 'avn'] }] });

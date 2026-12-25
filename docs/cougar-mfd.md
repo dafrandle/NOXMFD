@@ -104,6 +104,7 @@ HSI, ENG, FUEL, SYS, RTD, SPD, AKF, OBJ, MIS, PAL, BDF, DOC, and an extension's 
   in the game's cockpit shows its own closest range meanwhile (`rdr/cougar-hsd.js`).
 - **WPN** arms, steps through the weapons or picks one (when there are enough buttons), and changes the
   mode. FLARES and JAMMER select the countermeasure and use it for as long as the button is held.
+- **TGP** always has CFG, its settings. WIDE and SINGLE are in there as well, for a part with no room for them.
 - **OBJ** and **DOC** are drawn on the glass. OBJ folds and opens objectives, DOC zooms and moves.
 
 ## The menu
@@ -113,6 +114,9 @@ would say first (faults, a lock on the player, the selected weapon). A small fra
 split, shows groups that open into their pages; a large one shows everything at once. In a split each
 part has its own menu, and FLIP, which trades the two pages. In the middle are the saved views.
 BACK names where it leads: the page under the menu, or the menu a group was opened from.
+
+MENU held for 0.5 s goes to the page that part showed before, without the menu. Holding it again returns.
+A press opens the menu when the button is let go, because until then it may become a hold.
 
 **MAIN** is the menu as a page of its own. A new window starts on it, and so does a part that was split
 off, until a page is chosen there.
@@ -144,7 +148,8 @@ change the page.
   show which. Pressing it twice saves the view, and holding it for 0.8 s clears the one that's shown.
 - **Rockers** step what the page has to step (zoom, range, the selected row); their names are in the
   corners. In full view the lower two are brightness and contrast, a filter on this window that the
-  profile keeps. Without rockers those are in LAYOUTS > THIS MFD.
+  profile keeps. Without rockers those are in LAYOUTS > THIS MFD. TGP CFG has a brightness and contrast
+  for TGP's camera picture alone, on top of the window's; the profile keeps those too.
 - **The game's cursor (SOI)**: each part is a surface. The focused one has an outline, up and down move
   between its buttons, and a page with a cursor of its own gets it.
 
@@ -217,22 +222,25 @@ SELECTION, with its filters and presets, is SEL.
 
 - **Tasks**: WEAPON (what the selected weapon can hit), THREAT, AIR, SEAD, STRIKE, SHIPS.
 - Each enemy has a line to a button that locks it, as on the scopes (Dashboards).
-- **Range**: AUTO, or 5, 10 or 30 km (3, 5 or 15 NM). AUTO shows the task's nearest enemies, as many as
+- **Range**: ZOOM − and ZOOM + step it by 2 km (1 NM), and go on while held. RESET goes back to AUTO, which
+  TAC starts in. AUTO shows the task's nearest enemies, as many as
   there are buttons, from 5 up to 80 km. In THREAT it shows every threat. It goes wider at once when one no
   longer fits, and closer after everyone has been well inside the closer range for 3 s.
 - A threat or a locked target outside the range sits at the edge of the map, pointing its way.
 - Beside the name: its radar (searching, tracking or locking the player), whether its weapons reach,
   whether it's jamming. `?` means that nothing is known. A missile flying at the player is drawn with
-  a wide, faint red line from the enemy that fired it, and a thin one from the player to the missile.
+  a wide, faint red line from the enemy that fired it. A thin one on top of everything runs from the
+  player to the outer circle, toward the missile.
 - An enemy that's no longer seen stays where it was, fading as it may have moved. While the player is
   jammed, positions jump about. Both follow the jamming signal alone, so they work whether or not the
   telemetry still sends positions.
 
 **The threat score** (`tgt/cougar-tac-model.js`): an enemy earns points every second for a missile in
 the air, a lock or tracking, jamming, weapons that reach, being near, fast or closing. The score loses a
-fifth of itself every second, so it settles where the two are equal. THREAT lists it from 50 points and
-drops it under 20. The color changes every 20 points; above 100 it pulses, together with
-its line, and 200 and 300 add to that.
+fifth of itself every second, so it settles where the two are equal. Only aircraft, and other units with a
+weapon against aircraft, earn points for a lock or tracking, so a radar station isn't a threat. THREAT
+lists an enemy from 50 points and drops it under 20. The color changes every 20 points; above 100 it
+pulses, together with its line, and 200 and 300 add to that.
 In THREAT, holding an enemy's button for 0.5 s dismisses it: it's gone for 30 s and earns a tenth less
 for each dismissal.
 

@@ -167,10 +167,12 @@
     return { contact: contact, missiles: missiles };
   }
 
-  // What a type usually carries, or null when TYPES doesn't have it.
-  function typical(name) {
-    if (!Object.prototype.hasOwnProperty.call(TYPES, name)) return null;
-    const row = TYPES[name], missiles = MISSILES[row[0]] ? [row[0]].concat(row[3] || []) : [];
+  // What a type usually carries, or null when TYPES doesn't have it. `sub` is the game's own category, when
+  // known: a radar that TYPES doesn't have, such as a radar station, carries nothing.
+  function typical(name, sub) {
+    const has = Object.prototype.hasOwnProperty.call(TYPES, name);
+    if (!has && sub !== 'RDR' && !/radar/i.test(name)) return null;
+    const row = has ? TYPES[name] : [null, 0, false], missiles = MISSILES[row[0]] ? [row[0]].concat(row[3] || []) : [];
     return { weapon: row[0], maxRange: row[1], gun: row[2], missiles: missiles };
   }
 
@@ -198,7 +200,8 @@
   }
 
   // The weapon part of a threat score. `known` is contact()'s answer, `name` the contact's `t`,
-  // `distance` in meters, `closing` in m/s (0 when not known), `away` is facingAway()'s answer. Returns {points, time, inRange}:
+  // `distance` in meters, `closing` in m/s (0 when not known), `away` is facingAway()'s answer, `sub` as for
+  // typical(). Returns {points, time, inRange}:
   //   points   the most that any of its weapons earns. A missile earns POINTS.inRange when it would
   //            arrive within EVADE seconds, because there's no time left to react and maneuver. Beyond
   //            that the points drop with the square of the time: a quarter at twice EVADE. Beyond its
@@ -213,8 +216,8 @@
   // list every fighter on the map.
   // The no-escape range isn't used on purpose: it says whether you can outrun a missile, and at the
   // distances that matter you defeat one by maneuvering, which takes time.
-  function weaponPoints(known, name, distance, closing, away) {
-    const usual = typical(name);
+  function weaponPoints(known, name, distance, closing, away, sub) {
+    const usual = typical(name, sub);
     const gun = known.gun !== null ? known.gun : usual ? usual.gun : null;
     const result = function (points, time) { return { points: points, time: time, inRange: points === POINTS.inRange }; };
     // A gun reaches GUN_RANGE, and an air defense gun, which has its own row in TYPES, its maximum range.

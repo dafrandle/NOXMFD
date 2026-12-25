@@ -72,7 +72,7 @@ const COLORS = '#39ff14';
 const SHAPES = [[600, 600], [1600, 900], [500, 850]];
 let made = 0;
 function setup(fit, state, o = {}) {
-  const log = [], timers = [], display = { brightness: 100, contrast: 100 };
+  const log = [], timers = [], display = { brightness: 100, contrast: 100, tgpBrightness: 100, tgpContrast: 80 };
   const later = (fn, ms) => { timers.push([ms, fn]); };
   const live = new Live({ send: (cmd, args) => { log.push([cmd, args]); return Promise.resolve(); }, read: () => new Promise(() => {}), later, changed() {} });
   if (!o.empty) {
@@ -86,7 +86,7 @@ function setup(fit, state, o = {}) {
   live.host = {
     openFile() {}, saveFile() {}, fullscreen: () => false, defaultColor: () => COLORS, extensions: () => [{ id: 'radio', name: 'Radio' }], captureKey(cb) { this.cb = cb; }, newId: p => p + '1', ownLayer: () => null, pickLayer() {},
     remote: () => false, setRemote() {}, sameComputer: () => true, fit: () => fit, setFit(sd, v) { fit[sd] = v; }, frame: () => ({ text: 'CONNECTED', ok: true, more: 'F16 MFD 1', ready: true }), bind() {}, pair() {},
-    profile: () => 'LEFT', profiles: () => ['LEFT', 'RIGHT'], useProfile() {}, deleteProfile() {}, display: k => display[k], stepDisplay: (k, d) => { display[k] += d * 10; }, setUp() {}, lineUp() {}, setStyle() {}, layout: (...a) => log.push(['layout', ...a]),
+    profile: () => 'LEFT', profiles: () => ['LEFT', 'RIGHT'], useProfile() {}, deleteProfile() {}, display: k => display[k], stepDisplay: (k, d) => { display[k] += d * 10; }, resetDisplay(...ks) { ks.forEach(k => { display[k] = 100; }); }, setUp() {}, lineUp() {}, setStyle() {}, layout: (...a) => log.push(['layout', ...a]),
   };
   const pages = Object.assign({ radio: extension() }, PAGES);
   const screen = new Screen({ fit, live, pages, dialogues: C, later, changed() {}, arranged() {}, opened() {}, post: (p, m) => log.push([p, m]),
@@ -284,7 +284,7 @@ SECTIONS.buttons = () => {
   const { screen, live } = setup(F5(), one('tgt')), d = screen.parts[0];
   let t = 0;
   screen.now = () => t;
-  screen.states.tgt.task = 'STRIKE'; screen.states.tgt.rng = 3; screen.svg();
+  screen.states.tgt.task = 'STRIKE'; screen.states.tgt.range = 30000; screen.svg();
   const all = {}, show = (hdg, n) => { t += 1500; live.take({ type: 'map-frame', data: frame({ hdg, contacts: frame().contacts.filter(c => 'vb'.includes(c.c) && c.k !== 'R_SAM').slice(0, n).map(c => Object.assign(c, { tg: 0, st: false })) }) }, 5 + t / 1000); return screen.svg(); };
   for (let i = 0; i < 24; i++) {
     const g = show(i * 15, 8), nos = Object.entries(d.nums);
@@ -302,7 +302,7 @@ SECTIONS.buttons = () => {
 {
   // The line of a high threat on TAC pulses, more with each hundred points.
   const { screen, live } = setup(F5(), one('tgt')), d = screen.parts[0];
-  screen.states.tgt.task = 'STRIKE'; screen.states.tgt.rng = 3; screen.svg();
+  screen.states.tgt.task = 'STRIKE'; screen.states.tgt.range = 30000; screen.svg();
   const id = Object.values(d.K).find(i => i.line !== undefined).line, e = live.tac.get(id);
   for (const [score, want] of [[100, null], [101, 1], [250, 2], [320, 3], [700, 3]]) {
     e.m.score = score;
@@ -340,6 +340,30 @@ for (const page of ['rwr', 'rdr', 'hsd']) {
   assert.strictEqual(lines(), 2);
 }
 {
+  // In the lower part of a split, contacts come before the zoom buttons, which fold into one.
+  const { screen } = setup(F5(), two('rwr', 'tgt')), d = screen.parts[1];
+  d.s.task = 'AIR'; screen.svg();
+  assert.ok(Object.values(d.K).filter(i => i.line !== undefined || i.free).length >= 3);
+  press(screen, 'ZOOM', d); press(screen, 'ZOOM +', d);
+  assert.ok(d.s.range > 0);
+}
+for (const [fit, state] of [[F5(), one('tgp')], [F5(), two('tgp', 'map')], [F5(), two('map', 'tgp')]]) {
+  // TGP has a button to its settings, in a split too.
+  const { screen } = setup(fit, state), d = screen.parts.find(p => p.page === 'tgp');
+  press(screen, 'CFG', d);
+  assert.ok(d.win, 'TGP CFG is open');
+}
+{
+  // MENU held down goes to the page before, and back again.
+  const { screen } = setup(F5(), one('map')), page = () => screen.parts[0].page, hold = () => { screen.svg(); screen.hold(Object.keys(screen.parts[0].K).find(k => screen.parts[0].K[k].t === 'MENU')); };
+  hold();
+  assert.strictEqual(page(), 'map');
+  assert.match(screen.parts[0].msg, /NO PREVIOUS PAGE/);
+  screen.open(screen.parts[0], 'rwr');
+  hold(); assert.strictEqual(page(), 'map');
+  hold(); assert.strictEqual(page(), 'rwr');
+}
+{
   // AUTO: out at once when an enemy no longer fits, in only after a while, and off when a range is chosen.
   const { screen, live } = setup(F5(), one('tgt')), d = screen.parts[0], s = screen.states.tgt;
   let t = 0;
@@ -347,7 +371,7 @@ for (const page of ['rwr', 'rdr', 'hsd']) {
   const base = frame(), own = base.world, some = base.contacts.filter(c => 'vb'.includes(c.c) && c.k !== 'R_SAM');
   const put = (...km) => { t += 100; live.take({ type: 'map-frame', data: frame({ contacts: km.map((v, i) => Object.assign({}, some[i % some.length], { id: 900 + i, x: own.x, z: own.z + v * 1000, tg: 0, st: false })) }) }, 5 + t / 1000); screen.svg(); return /(\d+) (km|nm)</.exec(screen.svg())[1]; };
   s.task = 'STRIKE';
-  assert.strictEqual(s.rng, 0, 'TAC starts in AUTO');
+  assert.strictEqual(s.range, 0, 'TAC starts in AUTO');
   assert.strictEqual(put(3, 9), '10');
   assert.strictEqual(put(3, 11), '15', 'out at once');
   assert.strictEqual(put(3, 9.5), '15', 'near the edge of the closer range');
@@ -360,12 +384,17 @@ for (const page of ['rwr', 'rdr', 'hsd']) {
   t += 3100; assert.strictEqual(put(3, 300), '5');
   // More enemies than buttons: the closest ones count.
   assert.strictEqual(put(...Array(20).fill(4), 70), '5');
-  const range = PAGES.tgt.rk(s, d)[1].f, seen = [];
+  // Zooming goes to whole steps of 2 km, turns AUTO off, and RESET turns it on again.
+  const [, rk] = PAGES.tgt.rk(s, d), km = k => { rk.f(k); return s.range / 1000; };
   assert.strictEqual(put(3, 14), '15');
-  for (const k of [1, 1, -1, -1, -1, -1]) { range(k); seen.push(s.rng); }
-  assert.deepStrictEqual(seen, [3, 0, 2, 1, 0, 2]);
-  s.rng = 1;
-  assert.strictEqual(put(3, 70), '5', 'a chosen range stays');
+  assert.deepStrictEqual([1, 1, -1, -1].map(km), [14, 12, 14, 16]);
+  assert.strictEqual(put(3, 70), '16', 'a chosen range stays');
+  for (let i = 0; i < 50; i++) km(1);
+  assert.strictEqual(km(1), 2);
+  for (let i = 0; i < 50; i++) km(-1);
+  assert.strictEqual(km(-1), 80);
+  screen.svg(); press(screen, 'RESET');
+  assert.strictEqual(put(3, 9), '10');
 }
 {
   // Text from other players can't become markup.
