@@ -92,6 +92,7 @@
     // match-roster invite list now ride these relayed pushes instead of their own /squad and
     // /server-players polls.
     sqd: ['sqd-state', 'server-players-push'],
+    stat: ['sqd-state', 'stat-state-push'],   // squad fuel and munitions (docs/flight-lead-page.md)
     // UI (issue #105): saved colour themes. The glass applies each push's css to every frame
     // before relaying it, so the page re-renders from the new effective colours.
     ui: ['themes-push'],
@@ -114,7 +115,7 @@
   // doesn't use pad-cursor.js, but still wants the raw vector while focused — its on-screen
   // joystick uses it to detect physical PAD Cursor input and hide itself
   // (docs/tgp-manual-control.md's "On-screen joystick").
-  const PAD_CURSOR_PAGES = { map: true, tgt: true, td: true, hud: true, rdr: true, wpt: true, rtd: true, spd: true, sqd: true, akf: true, doc: true, hsd: true, tgp: true };
+  const PAD_CURSOR_PAGES = { map: true, tgt: true, td: true, hud: true, rdr: true, wpt: true, rtd: true, spd: true, sqd: true, stat: true, akf: true, doc: true, hsd: true, tgp: true };
 
   const WPN_MAX_DISPLAY = ROWS - 1;   // row 1 is the nav + CM band; rows 2..6 carry the weapons
   const WPN_ICON_INSET  = 20;         // keeps the image off its band edges, as the bezel does
@@ -162,6 +163,7 @@
                          // not a MAP relay action, just reusing this generic "post straight to
                          // frameWin()" mechanism the same way rng-in/rng-out already do.
                          'hsd-mode': 'hsd-mode',
+                         'rwr-list': 'toggle-list',   // RWR's missile list (docs/advanced-rwr.md)
                          // DOC's INDX/NEXT/PREV (issue #82) — same self-mapped "post straight to
                          // frameWin()" shape as hsd-mode above.
                          'doc-indx': 'doc-indx', 'doc-next': 'doc-next', 'doc-prev': 'doc-prev' };
@@ -200,6 +202,10 @@
   // WTV/STV stays an explicit-state pair like ARM/SAFE above, so it keeps its own ACTIONS map.
   const TGP_MAN_NAV = [
     { label: 'MAN', action: 'tgp-manual-toggle', cell: { row: 6, col: 1 } },
+  ];
+  // RWR's list toggle, opposite MAIN.
+  const RWR_LIST_NAV = [
+    { label: 'LIST', action: 'rwr-list', cell: { row: 1, col: 2 } },
   ];
   const TGP_VIEW_ACTIONS = { 'tgp-view-stv': true, 'tgp-view-wtv': false };
   const TGP_VIEW_NAV = [
@@ -291,7 +297,7 @@
   // Pages whose edge labels stand upright (.osb-v, f35.css), so their OSB columns shrink to one
   // glyph and the page gets the width. The same pages the bezel stands up (mfd.js isVmainPage);
   // extension pages join them in renderNav.
-  const UPRIGHT_LABELS = { adi: true, afm: true, hsi: true, avn: true, tgt: true, td: true, sqd: true,
+  const UPRIGHT_LABELS = { adi: true, afm: true, hsi: true, avn: true, tgt: true, td: true, sqd: true, stat: true,
                            wpt: true, rtd: true, spd: true, akf: true, bdf: true, pal: true, mis: true,
                            obj: true, keys: true, hud: true, set: true, ui: true, lyt: true };
 
@@ -399,6 +405,7 @@
     let followOn    = false;
     let gridOn      = false;   // corrected as soon as the map reports its real (persisted) state
     let slewOn      = false;   // TGP SLEW armed (issue #103), reported by the map
+    let rwrListOn   = false;   // RWR's missile list shown, reported by the page
     // DOC's own index-vs-image view state (issue #82 follow-up), per portal — page-internal UI
     // state with no game-telemetry equivalent, reported up by doc.js's own 'doc-view' messages
     // (routed to whichever portal's frame sent it, setDocView below), same reasoning as followOn/
@@ -641,6 +648,7 @@
       if (page === 'map') return mapNavItems();
       if (page === 'tgp') return tgpNavItems().concat(TGP_MAN_NAV, TGP_VIEW_NAV, TGP_IR_NAV, TGP_ZOOM_NAV, TGP_STP_NAV, TGP_TRK_NAV, TGP_RST_NAV);
       if (page === 'doc') return docNavItems();
+      if (page === 'rwr') return NAV.rwr.concat(RWR_LIST_NAV);
       const items = (NAV[page] || []).slice();
       if (page !== 'main') return items;
       return items.concat(MAIN_EXTRAS).sort(function (a, b) { return a.label.localeCompare(b.label); });
@@ -675,6 +683,12 @@
     function markSlew() {
       const b = grid.querySelector('.nav-item[data-action="slew"]');
       if (b) b.classList.toggle('blink', slewOn);
+    }
+    // RWR's LIST, same reasoning as GRID.
+    function setRwrList(on) { rwrListOn = on; markRwrList(); }
+    function markRwrList() {
+      const b = grid.querySelector('.nav-item[data-action="rwr-list"]');
+      if (b) b.classList.toggle('on', rwrListOn);
     }
     // DOC's INDX/PREV/NEXT (issue #82 follow-up) only exist in the item set while an image is
     // open, unlike FLW/GRID above (same item, different state) — a full renderNav() is needed to
@@ -964,6 +978,7 @@
       if (currentPage === 'rdr' || currentPage === 'hsd') placeWpnDecorator('rng-out', 'rng-in', 'RANGE');
       markFollow();   // the labels were just rebuilt; re-apply the state to the new FLW
       markGrid();     // ...and the state to the new GRID
+      markRwrList();  // ...and to RWR's new LIST
       markSlew();     // ...and to the new SLEW
       // A decorator wider than its labels widens the column, which moves the labels it sits
       // between, so everything measured off them is placed again.
@@ -1012,6 +1027,7 @@
       setFollow: setFollow,
       setGrid: setGrid,
       setSlew: setSlew,
+      setRwrList: setRwrList,
       setDocView: setDocView,
       setGrips: setGrips,
       // For the SOI cursor: the page this portal shows (to tell a navigating SELECT from an
@@ -1019,7 +1035,7 @@
       page: function () { return currentPage; },
       // This portal's frame window regardless of what page it's showing — unlike cursorWin() below,
       // not gated to PAD_CURSOR_PAGES. Used to identify which portal a page-originated message
-      // (e.source) came from (issue #47 follow-up: TD's DESIGNATE-returns-to-TGT redirect).
+      // (e.source) came from.
       frameWin: function () { return frameWin(); },
       navItems: function () { return [].slice.call(grid.querySelectorAll('.nav-item:not([disabled])')); },
       // docs/page-cursor.md — this portal's frame window, but only while it's showing a page with its
@@ -1308,6 +1324,12 @@
     // 'slew' (TGP SLEW armed state, issue #103) routes the same way.
     if (m.type === 'slew') {
       livePortals().forEach(function (p) { if (p.isMapWin(e.source)) p.setSlew(!!m.on); });
+      return;
+    }
+
+    // 'rwr-list' (whether that RWR shows its missile list) routes the same way.
+    if (m.type === 'rwr-list') {
+      livePortals().forEach(function (p) { if (p.frameWin() === e.source) p.setRwrList(!!m.on); });
       return;
     }
 
@@ -1981,9 +2003,11 @@
   // re-run every time EXT is clicked (dispatch's 'ext' case) to pick up an extension that
   // registered after this tab loaded.
   const extNavLoaded = ExtNav.load(NAV);
-  // TD nav discovery (issue #47, docs/target-designator.md) — rides the relayed 'sqd-state' push
-  // and keeps NAV.tgt's TD entry in sync with live squad membership.
-  TdNav.start(NAV);
+  // The leader's TGT/TD and SQD/STAT switches (td-nav.js) — rides the relayed 'sqd-state' push and
+  // keeps them in sync with live squad leadership.
+  TdNav.start(NAV, function () {
+    portals.forEach(function (p) { if (TdNav.PAGES.indexOf(p.page()) !== -1) p.refreshNav(); });
+  });
   // Each window keeps its own glass and strip across a reload, and a new window starts from the
   // defaults: sessionStorage is per tab and survives a reload but not a close. Written once on
   // pagehide (which a reload and a hard reload both fire) rather than on every change. Guarded

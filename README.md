@@ -50,8 +50,7 @@ NO XMFD for you, and keeps it up to date.
    — on Windows, the `portable.exe` or the `.msi` installer.
 2. **Find "Nuclear Option eXternal MFD"** in NOMM's mod list and install it. NOMM pulls in
    BepInEx automatically if it isn't already present.
-3. **Launch the game** and open `http://localhost:5005/` in a browser. From a tablet or phone on
-   your network, open `http://noxmfd.local:5005/` — see [NETWORKING.md](NETWORKING.md).
+3. **Launch the game.**
 
 </details>
 
@@ -69,11 +68,12 @@ NO XMFD for you, and keeps it up to date.
    BepInEx/plugins/NOXMFD/
    ```
 
-4. **Launch the game.** Open `http://localhost:5005/` in a browser to see the
-   display. From a tablet or phone on your network, open `http://noxmfd.local:5005/` — see
-   [NETWORKING.md](NETWORKING.md).
+4. **Launch the game.**
 
 </details>
+
+**To open NO XMFD:** start the game, open a web browser and type **`localhost:5005`** in the address bar.
+On a tablet or phone, type **`noxmfd.local:5005`** instead ([not working?](NETWORKING.md)).
 
 Your own files — `callsigns.txt`, kneeboard documents, theme files and kill logs — live in
 `BepInEx/config/NOXMFD/`, outside the plugin folder, so reinstalling or updating the mod keeps them.
@@ -102,7 +102,7 @@ pilot, with HOTAS-friendly keybinds to match.
 - **[EXT](man/ext.md)** — third-party extension pages.
 - **[MAIN](man/main.md)** — landing page.
 - **[MAP](man/map.md)** — tactical map.
-  - **[CFG](man/mapcfg.md)** — MAP's own refresh-rate setting.
+  - **[CFG](man/mapcfg.md)** — MAP's own settings: refresh rates, pilot colors and names, icon look.
   - **[WPT](man/wpt.md)** — waypoint/route manager, with RTD (route) and SPD (steer-point) guidance pages.
 - **MD** — mission data hub.
   - **[AKF](man/akf.md)** — kill feed.
@@ -115,6 +115,7 @@ pilot, with HOTAS-friendly keybinds to match.
   - **[HSD](man/rdr.md#hsd)** — Horizontal Situation Display
 - **[RWR](man/rwr.md)** — radar warning receiver.
 - **[SQD](man/sqd.md)** — squadrons: set your own callsign, form and lead a squad, and see every squad in your faction.
+  - **[STAT](man/stat.md)** — your squad's fuel and munitions (requires leading a squad).
 - **[TGP](man/tgp.md)** — targeting-pod camera.
   - **[CFG](man/tgpcfg.md)** — feed rate, resolution, and quality settings.
 - **[TGT](man/tgt.md)** — target-selection table.

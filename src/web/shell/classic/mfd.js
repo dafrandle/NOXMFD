@@ -130,6 +130,8 @@ const BEZEL_EXTRAS = {
     // EXT is NOT here — it's a real, shared NAV.main entry (docs/extensions-api.md), not a
     // layout-owned stub; a second entry here would render a duplicate "EXT" label.
   ],
+  // RWR's list toggle, opposite MAIN in full view; SplitSlots.rwrListSlot places it in a split.
+  rwr: [{ label: 'LIST', action: 'rwr-list', bank: 'right', index: 0 }],
 };
 
 // All twelve MAIN destinations, alphabetically — the single ordering both full view (showPage) and a
@@ -425,7 +427,7 @@ const AVIONICS_PAGES = ['adi', 'afm', 'hsi', 'avn'];
 // the page's: a page fills whatever box it is given, and the F-35 frame gives it a different one.
 // Not the pages that lay themselves out against the bezel keys (AFM, WPN) or are pictures the
 // labels sit on (MAP, TGP, RWR, RDR/HSD).
-const LABEL_INSET_PAGES = { adi: 1, hsi: 1, avn: 1, wpt: 1, rtd: 1, spd: 1, tgt: 1, td: 1, sqd: 1, akf: 1, bdf: 1,
+const LABEL_INSET_PAGES = { adi: 1, hsi: 1, avn: 1, wpt: 1, rtd: 1, spd: 1, tgt: 1, td: 1, sqd: 1, stat: 1, akf: 1, bdf: 1,
                             pal: 1, mis: 1, obj: 1, lyt: 1, keys: 1, hud: 1, set: 1, ui: 1 };
 function syncLabelInset(iframe, page) {
   iframe.classList.toggle('label-inset', !!LABEL_INSET_PAGES[page] || ExtNav.isExtensionPage(page));
@@ -465,7 +467,7 @@ new MutationObserver(function (records) {
   if (labelsChanged) fitLabelGutters();
 }).observe(overlayEl, { childList: true, subtree: true, attributeFilter: ['class'] });
 
-function isVmainPage(p) { return AVIONICS_PAGES.indexOf(p) !== -1 || p === 'tgt' || p === 'td' || p === 'sqd' || WPT_PAGES.indexOf(p) !== -1 || p === 'akf' || p === 'bdf' || p === 'pal' || p === 'mis' || p === 'obj' || p === 'lyt' || p === 'keys' || p === 'hud' || p === 'set' || p === 'ui' || ExtNav.isExtensionPage(p); }
+function isVmainPage(p) { return AVIONICS_PAGES.indexOf(p) !== -1 || p === 'tgt' || p === 'td' || p === 'sqd' || p === 'stat' || WPT_PAGES.indexOf(p) !== -1 || p === 'akf' || p === 'bdf' || p === 'pal' || p === 'mis' || p === 'obj' || p === 'lyt' || p === 'keys' || p === 'hud' || p === 'set' || p === 'ui' || ExtNav.isExtensionPage(p); }
 
 // The item count on each MAIN split page. Unlike WPN, MAIN reserves no fixed back-slot: PREV anchors
 // the first key only on pages past the first, NEXT the last key only on pages before the last, and
@@ -715,7 +717,13 @@ function renderSplitLabels() {
         // TGT keeps clickable content under its MAIN label; stand it upright in the pane too, the
         // way full view does via .overlay.vmain.
         if (el && isVmainPage(page)) el.classList.add('vlabel');
+        if (el && page === 'rwr') el.classList.add('tgp-scrim');
       });
+      if (page === 'rwr') {
+        const s = SplitSlots.rwrListSlot(splitVariant);
+        const el = placeSplitKey(paneKey(paneIdx, s.side, s.slot), 'LIST', 'rwr-list', paneTag);
+        if (el) el.classList.add('tgp-scrim');
+      }
       // RANGE decorator between R+/R-. R+ is NAV[page][3]/SPLIT_SLOTS[page][3].
       if (page === 'rdr' || page === 'hsd') placeRdrDecorators(paneKey(paneIdx, slots[3].side, slots[3].slot));
     }
@@ -723,9 +731,7 @@ function renderSplitLabels() {
   renderPaneMainPageInd();   // main-prev/next (mfdButton) calls renderSplitLabels directly, not
                              // refreshFollowIndicator, so the chip needs its own call here too.
   renderSoiCursor();         // same reason: the labels this just rebuilt carry the cursor mark
-  markFollowLabels();        // ...and the FLW label carries the follow state
-  markGridLabels();          // ...and the GRID label carries the grid-overlay state
-  markSlewLabels();          // ...and the SLEW label carries the armed state
+  markToggleLabels();        // ...and FLW, GRID, SLEW and LIST carry their state
   syncCursorFocus();         // a pane may have paged onto/off MAP under the focused surface
 }
 
@@ -894,10 +900,11 @@ function forwardTgtToPanes() { forwardToPanes('tgt', tgtMsg()); }
 
 // Squad state fans out to every page that needs it (docs/sse-push-refactor.md), unlike
 // forwardToPanes' single-page filter above — SQD (its own roster), WPT (per-route share button),
-// TGT (leader-only TD column), and TD (its own squad/td tables) all read it. `if (sqdStateData)`
-// guards every sender: skip forwarding a null cache rather than sending a page a bogus empty
-// snapshot before the first push has even arrived — that page's own bootstrap fetch covers the gap.
-const SQD_STATE_PAGES = ['sqd', 'wpt', 'tgt', 'td'];
+// TGT (leader-only TD column), TD (its own squad/td tables), and STAT (names, aircraft) all read it.
+// `if (sqdStateData)` guards every sender: skip forwarding a null cache rather than sending a page a
+// bogus empty snapshot before the first push has even arrived — that page's own bootstrap fetch
+// covers the gap.
+const SQD_STATE_PAGES = ['sqd', 'wpt', 'tgt', 'td', 'stat'];
 // The navigation family (docs/wpt-rework.md): WPT manages routes and steer points, RTD and SPD are
 // their detail pages. All three read the mapinfo slice and switch between each other.
 const WPT_PAGES = ['wpt', 'rtd', 'spd'];
@@ -923,6 +930,9 @@ function forwardHudOptionsToPanes() { if (hudOptionsData) forwardToPanes('hud', 
 // options above, replacing SQD's own 2s /server-players poll.
 function forwardServerPlayersToFrame() { if (serverPlayersData) forwardToFrame(serverPlayersData); }
 function forwardServerPlayersToPanes() { if (serverPlayersData) forwardToPanes('sqd', serverPlayersData); }
+// STAT's fuel and munitions (docs/flight-lead-page.md).
+function forwardStatToFrame() { if (statData) forwardToFrame(statData); }
+function forwardStatToPanes() { if (statData) forwardToPanes('stat', statData); }
 function forwardThemesToFrame() { if (themesData) forwardToFrame(themesData); }
 // Battle damage (docs/battle-damage.md): the pages that can go offline with a system.
 const SYSDMG_PAGES = ['rdr', 'hsd', 'tgp'];
@@ -1147,7 +1157,7 @@ function forwardWpnLayoutToFrame() {
 // right[1..4] (weapon rows occupy left[1..5]; right[1..4] are otherwise unused in full-view WPN).
 // Since this whole function reruns every loadout tick (not just on a page change), passing `mark`
 // from the current wpnData.masterArmsOn/combatMode here IS the live update — no separate
-// re-apply-in-place step is needed the way FLW's markFollowLabels needs one (FLW's labels persist
+// re-apply-in-place step is needed the way FLW's markToggleLabels needs one (FLW's labels persist
 // across ticks; WPN's don't).
 // Rebuilding this tears down and recreates every label (see the comment on renderSoiCursor() below),
 // so it's worth skipping when nothing that actually affects the output moved — it otherwise reruns
@@ -1366,9 +1376,12 @@ applyShellOrientation();
 // registered after this tab loaded.
 const extNavLoaded = ExtNav.load(NAV);
 
-// TD nav discovery (issue #47, docs/target-designator.md) — rides the relayed 'sqd-state' push and
-// keeps NAV.tgt's TD entry in sync with live squad membership.
-TdNav.start(NAV);
+// The leader's TGT/TD and SQD/STAT switches (td-nav.js) — rides the relayed 'sqd-state' push and keeps
+// them in sync with live squad leadership.
+TdNav.start(NAV, function () {
+  if (splitMode) renderSplitLabels();
+  else if (TdNav.PAGES.indexOf(currentPage) !== -1) showPage(currentPage);
+});
 
 // On pane iframe load, push the latest snapshot for whichever page that pane is
 // rendering — the page may have been mid-update at the moment its iframe started
@@ -1397,6 +1410,7 @@ paneIframes.forEach(function(iframe, idx) {
     else if (page === 'hsi')  { forwardAdiToPanes(); forwardWptToPanes(); }
     else if (page === 'wpn')  { forwardWpnToPanes(); forwardCmToPanes(); forwardWpnLayoutToPanes(); }
     else if (page === 'sqd')  forwardServerPlayersToPanes();
+    else if (page === 'stat') forwardStatToPanes();
     else if (ExtNav.isExtensionPage(page)) forwardExtToPanes(page);
     // Not mutually exclusive with the chain above — 'tgt' needs both its own catch-up AND these.
     if (SQD_STATE_PAGES.indexOf(page) !== -1) forwardSqdStateToPanes();
@@ -1436,6 +1450,7 @@ pageFrame.addEventListener('load', function() {
   else if (currentPage === 'adi') { forwardAdiToFrame(); }
   else if (currentPage === 'hsi') { forwardAdiToFrame(); forwardWptToFrame(); }
   else if (currentPage === 'sqd') { forwardServerPlayersToFrame(); }
+  else if (currentPage === 'stat') { forwardStatToFrame(); }
   else if (ExtNav.isExtensionPage(currentPage)) forwardExtToFrame(currentPage);
   // Not mutually exclusive with the chain above — see the pane-load handler's own comment.
   if (SQD_STATE_PAGES.indexOf(currentPage) !== -1) forwardSqdStateToFrame();
@@ -1452,7 +1467,7 @@ pageFrame.addEventListener('load', function() {
 // shape), or null when nothing is pinned. indicatorOrder records the chronological order indicators were turned on — the first activated
 // stays at the right edge and later arrivals stack to its left, matching how chips render with
 // flex-direction:row-reverse on #mfd-indicators. (FOLLOW was once a chip here too; it now lights
-// its own FLW label instead — markFollowLabels.)
+// its own FLW label instead — markToggleLabels.)
 const indicatorsEl = document.getElementById('mfd-indicators');
 let pinnedLayout  = null;
 // Map follow state, mirrored from the map iframe(s) via postMessage: one for the full-view map,
@@ -1467,6 +1482,9 @@ let paneGridOn    = [false, false];
 // TGP SLEW armed state (issue #103), mirrored the same way — the SLEW label flashes while armed.
 let slewOn        = false;
 let paneSlewOn    = [false, false];
+// RWR's list shown (docs/advanced-rwr.md), mirrored the same way from the RWR page.
+let rwrListOn     = false;
+let paneRwrListOn = [false, false];
 let indicatorOrder = [];   // ['pinned'] — kept a list, since the stack is built to hold more
 // Last non-pinned arrangement we left to jump to pinnedLayout via SWAP. Lets the second SWAP
 // press return there. Cleared whenever the pin itself changes (re-pin or unpin) since
@@ -1521,7 +1539,7 @@ function clearPin() {
 
 function indicatorVisible(name) {
   // PINNED shows while the screen matches the pinned arrangement. (FOLLOW is shown on the FLW
-  // label itself — see markFollowLabels.)
+  // label itself — see markToggleLabels.)
   if (name === 'pinned') {
     return pinnedLayout !== null && LayoutPin.sameArrangement(captureArrangement(), pinnedLayout);
   }
@@ -1536,37 +1554,24 @@ function indicatorVisible(name) {
 //
 // Toggles the class in place instead of re-rendering: the labels are rebuilt often (page changes,
 // loadout ticks), and this is called from those same paths.
-function markFollowLabels() {
+//
+// GRID, SLEW and RWR's LIST report the same way. SLEW blinks, so the pilot sees the map is waiting for a
+// click.
+const TOGGLE_LABELS = {
+  flw:        { cls: 'on',    full: function() { return followOn; },  panes: function() { return paneFollowOn; } },
+  grid:       { cls: 'on',    full: function() { return gridOn; },    panes: function() { return paneGridOn; } },
+  slew:       { cls: 'blink', full: function() { return slewOn; },    panes: function() { return paneSlewOn; } },
+  'rwr-list': { cls: 'on',    full: function() { return rwrListOn; }, panes: function() { return paneRwrListOn; } },
+};
+function markToggleLabels() {
   ['left', 'right'].forEach(function(side) {
     (keyBanks[side] || []).forEach(function(k) {
-      if (k.dataset.action !== 'flw') return;
-      // In a split each pane's FLW reports its own pane; in full view there is one map.
-      const on = splitMode ? !!paneFollowOn[k.dataset.pane === 'bot' ? 1 : 0] : followOn;
+      const t = TOGGLE_LABELS[k.dataset.action];
+      if (!t) return;
+      // In a split each pane's label reports its own pane; in full view there is one page.
+      const on = splitMode ? !!t.panes()[k.dataset.pane === 'bot' ? 1 : 0] : t.full();
       const el = overlayEl.querySelector('.overlay-item[data-key="' + k.dataset.pos + '"]');
-      if (el) el.classList.toggle('on', on);
-    });
-  });
-}
-// GRID's twin of markFollowLabels — same "light the label, not a corner chip" reasoning.
-function markGridLabels() {
-  ['left', 'right'].forEach(function(side) {
-    (keyBanks[side] || []).forEach(function(k) {
-      if (k.dataset.action !== 'grid') return;
-      const on = splitMode ? !!paneGridOn[k.dataset.pane === 'bot' ? 1 : 0] : gridOn;
-      const el = overlayEl.querySelector('.overlay-item[data-key="' + k.dataset.pos + '"]');
-      if (el) el.classList.toggle('on', on);
-    });
-  });
-}
-// SLEW's twin of markGridLabels: lit amber while armed, and blinking so the pilot sees the map is
-// waiting for a click.
-function markSlewLabels() {
-  ['left', 'right'].forEach(function(side) {
-    (keyBanks[side] || []).forEach(function(k) {
-      if (k.dataset.action !== 'slew') return;
-      const on = splitMode ? !!paneSlewOn[k.dataset.pane === 'bot' ? 1 : 0] : slewOn;
-      const el = overlayEl.querySelector('.overlay-item[data-key="' + k.dataset.pos + '"]');
-      if (el) el.classList.toggle('blink', on);
+      if (el) el.classList.toggle(t.cls, on);
     });
   });
 }
@@ -1586,9 +1591,7 @@ function renderPaneMainPageInd() {
 // Re-apply follow state to the FLW label(s). Called whenever follow state, pane pages, or split
 // mode change — the name is kept because those call sites all mean "follow may have changed".
 function refreshFollowIndicator() {
-  markFollowLabels();
-  markGridLabels();
-  markSlewLabels();
+  markToggleLabels();
   renderIndicators();
   renderPaneMainPageInd();
 }
@@ -1690,7 +1693,7 @@ let hsdData = { metric: false, items: [], threats: [], focusedTargetId: 0 };
 let tgtData = { present: false };
 
 // Squad roster/role state and Target Designator state (docs/sse-push-refactor.md), mirrored from
-// the map iframe's SSE feed — the one relayed push SQD/WPT/TGT/TD all read instead of each polling
+// the map iframe's SSE feed — the one relayed push SQD/WPT/TGT/TD/STAT all read instead of each polling
 // /squad (and TGT/TD /td-state too) independently. null until the first push arrives (the
 // forwarders below skip a null cache rather than sending a page a bogus empty snapshot — a freshly
 // loaded page's own bootstrap fetch covers that brief gap instead).
@@ -1699,6 +1702,7 @@ let tdStateData = null;
 let hudOptionsData = null;
 let sysdmgData = null;
 let serverPlayersData = null;
+let statData = null;
 let themesData = null;
 
 // Latest BDF faction-forces state, mirrored from the map iframe's SSE feed (docs/bdf-page.md).
@@ -1853,6 +1857,8 @@ function showPage(name) {
     (BEZEL_EXTRAS[name] || []).forEach(function(item) {
       placeOverlayLabel(item.bank, item.index, item.label, item.action, item.mark);
     });
+    // RWR's scope and list run under the labels, so they get TGP's pill.
+    if (name === 'rwr') overlayEl.querySelectorAll('.overlay-item').forEach(function(el) { el.classList.add('tgp-scrim'); });
   }
 
   // RDR/HSD range rocker. R+ is the fourth sibling-nav item, so fullViewSlot(3) is its physical key.
@@ -1889,8 +1895,8 @@ function showPage(name) {
     showFramePage('afm');
     forwardAfmLayoutToFrame(); forwardAfmToFrame();
   }
-  // RWR renders in #page-frame too. Its only key is the static MAIN label (NAV.rwr,
-  // placed by the generic sweep above); forward the contact + missile snapshots.
+  // RWR renders in #page-frame too. Its keys are the static MAIN and LIST labels (NAV.rwr and
+  // BEZEL_EXTRAS.rwr, placed by the generic sweep above); forward the contact + missile snapshots.
   if (name === 'rwr') {
     showFramePage('rwr');
     forwardRwrToFrame(); forwardMwToFrame();
@@ -1906,15 +1912,15 @@ function showPage(name) {
     showFramePage('hsd');
     forwardHsdToFrame(); forwardSysdmgToFrame();
   }
-  // TGT renders in #page-frame too. Its only bezel key is the static MAIN label (NAV.tgt,
-  // placed by the generic sweep above); everything else is clickable in the page. Forward state.
+  // TGT renders in #page-frame too. Its bezel keys are NAV.tgt's (placed by the generic sweep
+  // above); everything else is clickable in the page. Forward state.
   if (name === 'tgt') {
     showFramePage('tgt');
     forwardTgtToFrame();
     forwardTgtTargetsToFrame();
   }
-  // TD (issue #47, docs/target-designator.md) renders in #page-frame too — reached from TGT's own
-  // nav row (NAV.tgt, td-nav.js), not MAIN. Self-driven for squad/assignment state (fetches /squad
+  // TD (issue #47, docs/target-designator.md) renders in #page-frame too — reached from TGT's
+  // switch (td-nav.js), not MAIN. Self-driven for squad/assignment state (fetches /squad
   // and /td-state once on load, and again on its own REFRESH button — no automatic polling); only
   // the live target-row mirror needs forwarding, same slice TGT gets.
   if (name === 'td') {
@@ -1981,6 +1987,8 @@ function showPage(name) {
   // squad-state push (SQD_STATE_PAGES below), and now also the server-players push (RELAY_MESSAGES
   // below) instead of its own 2s /server-players poll.
   if (name === 'sqd') showFramePage('sqd');
+  // STAT (docs/flight-lead-page.md) — reached from SQD's switch (td-nav.js), leader only.
+  if (name === 'stat') { showFramePage('stat'); forwardSqdStateToFrame(); forwardStatToFrame(); }
   // LYT (docs/lyt-rework.md) — the layout manager. Fetches its own list and answers to the shell
   // only through 'lyt-act' (message listener), so there is nothing to forward.
   if (name === 'lyt') showFramePage('lyt');
@@ -2019,6 +2027,7 @@ const RELAY_MESSAGES = Object.assign(Object.create(null), {
   akf:     { page: 'akf', set: function (m) { akfData     = m; }, toFrame: forwardAkfToFrame, toPanes: forwardAkfToPanes },
   'hud-options-push': { page: 'hud', set: function (m) { hudOptionsData = m; }, toFrame: forwardHudOptionsToFrame, toPanes: forwardHudOptionsToPanes },
   'server-players-push': { page: 'sqd', set: function (m) { serverPlayersData = m; }, toFrame: forwardServerPlayersToFrame, toPanes: forwardServerPlayersToPanes },
+  'stat-state-push': { page: 'stat', set: function (m) { statData = m; }, toFrame: forwardStatToFrame, toPanes: forwardStatToPanes },
   // Colour themes (issue #105): every frame repaints first (theme-live.js), so the UI page reads the
   // new effective colours when it re-renders from the relayed state.
   'themes-push': { page: 'ui', set: function (m) { ThemeLive.apply(window, m.data && m.data.css); themesData = m; }, toFrame: forwardThemesToFrame, toPanes: forwardThemesToPanes },
@@ -2041,8 +2050,9 @@ window.addEventListener('message', function(e) {
   // necessarily mapFrame, same reasoning as 'follow'/'grid'.
   // 'doc-view' (issue #82 follow-up) comes from DOC's own iframe, same reasoning again — it's
   // page-internal UI state (index vs image) with no game-telemetry equivalent to ride in on.
-  // 'lyt-act' (the LYT page's shell switch / LOAD) comes from #page-frame, same reasoning again.
-  if (m.type !== 'follow' && m.type !== 'grid' && m.type !== 'slew' && m.type !== 'wpt-routes-request' && m.type !== 'doc-view' && m.type !== 'lyt-act' && e.source !== mapFrame.contentWindow) return;
+  // 'lyt-act' (the LYT page's shell switch / LOAD) comes from #page-frame, and 'rwr-list' from
+  // whichever RWR changed its list, same reasoning again.
+  if (m.type !== 'follow' && m.type !== 'grid' && m.type !== 'slew' && m.type !== 'wpt-routes-request' && m.type !== 'doc-view' && m.type !== 'lyt-act' && m.type !== 'rwr-list' && e.source !== mapFrame.contentWindow) return;
   if (m.type === 'status') {
     lastStatusCls  = m.cls;
     lastStatusText = m.text;
@@ -2208,6 +2218,14 @@ window.addEventListener('message', function(e) {
     else if (e.source === paneIframes[1].contentWindow) paneSlewOn[1] = on;
     else return;
     refreshFollowIndicator();
+  } else if (m.type === 'rwr-list') {
+    // Whether an RWR page shows its missile list, routed by source like 'grid' above.
+    const on = !!m.on;
+    if      (e.source === pageFrame.contentWindow)      rwrListOn = on;
+    else if (e.source === paneIframes[0].contentWindow) paneRwrListOn[0] = on;
+    else if (e.source === paneIframes[1].contentWindow) paneRwrListOn[1] = on;
+    else return;
+    markToggleLabels();
   } else if (m.type === 'lyt-act') {
     if (e.source !== pageFrame.contentWindow || currentPage !== 'lyt' || splitMode) return;
     if (m.act === 'classic' || m.act === 'f35') chooseShell(m.act);
@@ -2235,8 +2253,8 @@ window.addEventListener('message', function(e) {
     if ((currentPage === 'tgt' || currentPage === 'td') && !splitMode) forwardTgtTargetsToFrame();
     if (splitMode) { forwardTgtTargetsToPanes(); forwardToPanes('td', tgtTargetsMsg()); }
   } else if (m.type === 'sqd-state') {
-    // Squad roster/role state (docs/sse-push-refactor.md) — replaces SQD/WPT/TGT/TD's own
-    // independent /squad polling with this one relayed push.
+    // Squad roster/role state (docs/sse-push-refactor.md) — one relayed push for every page
+    // in SQD_STATE_PAGES, instead of each polling /squad.
     sqdStateData = m.data;
     if (!splitMode && SQD_STATE_PAGES.indexOf(currentPage) !== -1) forwardSqdStateToFrame();
     if (splitMode) forwardSqdStateToPanes();
@@ -2403,13 +2421,13 @@ function reportPanes() {
 }
 
 // ── PAD cursor forwarding (docs/page-cursor.md, docs/map-cursor.md) ───────────────────
-// Pages that carry their own PAD cursor (pad-cursor.js) — MAP's canvas crosshair, and TGT/HUD/
-// RDR/HSD/WPT/SQD/AKF's DOM-hit-test cursor. AKF has its ALL/PLAYER resizer to click; BDF/PAL stay
+// Pages that carry their own PAD cursor (pad-cursor.js) — MAP's canvas crosshair, and everyone
+// else's DOM-hit-test cursor. AKF has its ALL/PLAYER resizer to click; BDF/PAL stay
 // out: read-only, nothing to click (docs/page-cursor.md). TGP is the one exception to "draws a
 // crosshair": it doesn't use pad-cursor.js at all, but still wants the raw vector while it's the
 // focused page — its on-screen joystick uses it purely to detect physical PAD Cursor input and
 // hide itself in favor of prioritizing that (docs/tgp-manual-control.md's "On-screen joystick").
-const PAD_CURSOR_PAGES = { map: true, tgt: true, hud: true, rdr: true, wpt: true, rtd: true, spd: true, sqd: true, akf: true, doc: true, hsd: true, tgp: true, td: true };
+const PAD_CURSOR_PAGES = { map: true, tgt: true, hud: true, rdr: true, wpt: true, rtd: true, spd: true, sqd: true, akf: true, doc: true, hsd: true, tgp: true, td: true, stat: true };
 
 // The focused surface is drivable as a PAD cursor only while it's actually SHOWING an eligible
 // page — the SOI ring/bezel-key cursor above frames "the recess," but the cursor needs the real
@@ -2615,6 +2633,8 @@ function mfdButton(el) {
       // the SAME 'zoom-in'/'zoom-out' action names MAP's zoom sends, which is also what SOI's Zoom
       // In/Out keybind sends when RDR is the focused surface (docs/page-cursor.md).
       paneMapSend(paneIdx, act === 'rng-in' ? 'zoom-in' : 'zoom-out');
+    } else if (act === 'rwr-list') {
+      paneMapSend(paneIdx, 'toggle-list');
     } else if (act === 'hsd-mode') {
       // HSD's CEN<->DEP toggle, same per-pane targeting as the range rocker above.
       paneMapSend(paneIdx, 'hsd-mode');
@@ -2723,6 +2743,7 @@ function mfdButton(el) {
     case 'td':   showPage('td');   break;
     case 'akf':  showPage('akf');  break;
     case 'sqd':  showPage('sqd');  break;
+    case 'stat': showPage('stat'); break;
     case 'bdf':  showPage('bdf');  break;
     case 'pal':  showPage('pal');  break;
     case 'mis':  showPage('mis');  break;
@@ -2752,6 +2773,7 @@ function mfdButton(el) {
     // rocker above, since it's the same #page-frame page. FCR has no MODE key, so this action
     // name only ever fires from HSD's nav row.
     case 'hsd-mode': { const w = frameWin(); if (w) w.postMessage({ mfd: true, action: 'hsd-mode' }, '*'); } break;
+    case 'rwr-list': { const w = frameWin(); if (w) w.postMessage({ mfd: true, action: 'toggle-list' }, '*'); } break;
     case 'hide-shell':
       // Collapse the whole shell (frame + strips + side keys) so the screen fills the
       // viewport — for fitting behind a physical MFD frame. Restore button brings it back.

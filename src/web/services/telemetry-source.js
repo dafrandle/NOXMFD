@@ -147,6 +147,9 @@ export class TelemetrySource {
     es.addEventListener('td-state', (e) => {
       try { this._postUp({ type: 'td-state-push', data: JSON.parse(e.data) }); } catch (err) { /* malformed — skip this one */ }
     });
+    es.addEventListener('stat-state', (e) => {
+      try { this._postUp({ type: 'stat-state-push', data: JSON.parse(e.data) }); } catch (err) { /* malformed — skip this one */ }
+    });
     es.addEventListener('wpt-options', (e) => {
       try { this._postUp({ type: 'wpt-options-push', data: JSON.parse(e.data) }); } catch (err) { /* malformed — skip this one */ }
     });
@@ -431,7 +434,8 @@ export class TelemetrySource {
     }
     this._postUp({ type: 'rwr', items: rwr });
 
-    // Incoming missiles → nose-up bearing (az) + range (rng); nb = beam-notch heading (radar only).
+    // Incoming missiles → nose-up bearing (az) + 3D range (rng, km); nb = beam-notch heading (radar
+    // only); tti = seconds to impact, absent when the missile isn't closing (the frame's -1).
     let mw = [];
     if (Array.isArray(d.mw) && d.world) {
       const hdg = d.hdg || 0;
@@ -440,7 +444,8 @@ export class TelemetrySource {
         const dz = m.z - d.world.z;
         let az = Math.atan2(dx, dz) * 180 / Math.PI - hdg;
         az = ((az % 360) + 360) % 360;
-        const item = { az: az, rng: Math.hypot(dx, dz) / 1000, st: m.st || '' };
+        const item = { az: az, rng: m.r / 1000, st: m.st || '' };
+        if (m.tti >= 0) item.tti = m.tti;
         if (typeof m.nb === 'number' && m.nb >= 0) item.nb = (((m.nb - hdg) % 360) + 360) % 360;
         mw.push(item);
       }

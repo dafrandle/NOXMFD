@@ -317,6 +317,12 @@ namespace NOXMFD
         // what MAP draws, so flipping it changes no unit data.
         public bool MapCallsignColors;
 
+        // MAP CFG's icon settings (docs/map-icon-settings.md), top-level for the same reason as
+        // MapShowPlayerNames. map-icon-style.js turns them into what MAP draws.
+        public int     MapContactOpacity;     // percent, 50-100
+        public string? MapFilteredContacts;   // "dark" | "game" | "bright"
+        public bool    MapBlendOverlaps;
+
         // Time.timeSinceLevelLoad — the exact clock the game's own internal MFD radar sweep
         // (TacScreen.ScanRadar: scanLine rotation = sin(t * 0.5 * PI) * 26deg, a 4s period) is
         // driven by. RDR's sweep caret phase-locks to it on its first "radar just turned on" tick,
@@ -519,13 +525,15 @@ namespace NOXMFD
         public string Name;  // display label
     }
 
-    // One incoming missile on the RWR. Serialized terse as {x,z,st,nb,h}.
+    // One incoming missile on the RWR. Serialized terse as {x,z,st,nb,h,r,tti}.
     internal struct MwContact
     {
         public float  X, Z;    // missile world position (GlobalPosition, same space as UnitInfo)
         public string Seeker;  // seeker type code (e.g. "ARH", "IR") — short, used as the label
         public float  Notch;   // beam-notch heading (world deg) for radar seekers; -1 = none
         public float  Heading; // missile travel heading (world deg) — orients the map icon
+        public float  Range;   // 3D distance to the player, meters
+        public float  Tti;     // estimated seconds to impact; -1 = not closing or unknown
     }
 
     // One of the player's own AA missiles that has gone pitbull — active-radar seeker locked, no

@@ -36,6 +36,23 @@ namespace NOXMFD.Tests
         }
 
         [Fact]
+        public void Incoming_missiles_carry_3d_range_and_time_to_impact()
+        {
+            var mw = Arr(Root(new TelemetrySnapshot
+            {
+                Mw = new[]
+                {
+                    new MwContact { X = 10f, Z = 20f, Seeker = "ARH", Notch = 90f, Heading = 45f, Range = 4600f, Tti = 6.2f },
+                    new MwContact { Seeker = "IR", Notch = -1f, Range = 2100f, Tti = -1f },
+                },
+            })["mw"]);
+
+            Assert.Equal(4600.0, (double)Obj(mw[0])["r"]!, 0);
+            Assert.Equal(6.2, (double)Obj(mw[0])["tti"]!, 1);
+            Assert.Equal(-1.0, (double)Obj(mw[1])["tti"]!, 1);
+        }
+
+        [Fact]
         public void Pylons_carry_name_state_and_mounted_weapon_with_empty_for_none()
         {
             var pylons = Arr(Root(new TelemetrySnapshot
@@ -326,6 +343,19 @@ namespace NOXMFD.Tests
             var s = default(TelemetrySnapshot);
             s.MapCallsignColors = true;
             Assert.True((bool)Root(s)["callsignColors"]!);
+        }
+
+        [Fact]
+        public void Map_icon_settings_are_exposed_top_level()
+        {
+            var s = default(TelemetrySnapshot);
+            s.MapContactOpacity = 80;
+            s.MapFilteredContacts = "dark";
+            s.MapBlendOverlaps = true;
+            var root = Root(s);
+            Assert.Equal(80.0, root["contactOpacity"]);
+            Assert.Equal("dark", root["filteredContacts"]);
+            Assert.True((bool)root["blendOverlaps"]!);
         }
 
         [Fact]
