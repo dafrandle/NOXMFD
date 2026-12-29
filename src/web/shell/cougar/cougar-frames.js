@@ -12,7 +12,7 @@
     akf: HERE + 'akf/cougar-akf.html', mis: HERE + 'md/cougar-mis.html', bdf: HERE + 'md/cougar-bdf.html', pal: HERE + 'md/cougar-bdf.html?pal',
   };
   // These draw on the glass itself (cougar-pages.js, cougar-tac.js).
-  const DRAWN = ['main', 'tgt', 'wpn', 'obj', 'doc'];
+  const DRAWN = ['main', 'tgt', 'wpn', 'obj', 'doc', 'stat'];
   const FEEDS = {
     avn: ['avn'], fuel: ['avn'], afm: ['avn'], adi: ['adi'], hsi: ['adi', 'mapinfo', 'wpt-routes'],
     rwr: ['rwr', 'mw'], rdr: ['rdr', 'sysdmg-push'], hsd: ['hsd', 'mapinfo', 'rdr', 'wpt-routes', 'sysdmg-push'],

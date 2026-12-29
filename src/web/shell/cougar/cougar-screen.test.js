@@ -12,6 +12,7 @@ const { PAGES, NAMES, extension } = require('./cougar-pages.js');
 const C = require('./cougar-setup.js');
 const { GROUPS } = require('./cougar-menu.js');
 const { status } = require('./cougar-status.js');
+const { cleanName } = require('./cougar-master.js');
 
 // ── A game to show ────────────────────────────────────────────────────────────────────────
 const upTo = (n, f) => Array.from({ length: n }, (_, i) => f(i));
@@ -34,6 +35,8 @@ const SLICES = {
   rwr: { items: [{ tr: 2 }, { tr: 0 }] }, mw: { items: [] },
   targets: { metric: true, sortKey: 'r', focusedTargetId: 100, items: upTo(12, i => ({ id: 100 + i, n: KINDS[i % 6][0], g: 'Kg53', r: 3 + i, f: i % 3, st: i === 4, dl: i === 5, tti: i === 1 ? 65 : undefined, wpn: 'AGM-48' })) },
   tgt: { present: true, laser: true, hud: false, faction: on('FRIENDLY ENEMY'), category: on('AIR MSL GND BLD SHP'), vehicle: on('TRUCK UGV LCV AFV MBT ART AAA IR_SAM R_SAM RDR') },
+  'master-mode-push': { data: { active: 1, stamp: '5', modes: [{ name: 'STRIKE', screens: { LEFT: 'l1', TABLET: 'l2', OLD: 'gone' }, hud: 1, tgt: 4, combat: 'ag' }, ...upTo(4, () => ({ name: '', screens: {}, hud: 0, tgt: 0, combat: '' }))] } },
+  'screens-push': { data: { screens: [{ cid: 'c1', name: 'LEFT', view: 'cougar' }, { cid: 'c2', name: 'TABLET', view: 'f35' }, { cid: 'c3', name: 'COPILOT', view: 'cougar' }] } },
   obj: { present: true, metric: true, items: upTo(7, i => ({ n: 'Destroy depot ' + i, s: i === 0 ? 2 : 1, p: i / 8, pos: upTo(i % 4, j => ({ n: 'Depot ' + j, g: 'Kg5' + j, r: 5.2 + j })) })) },
 };
 const bind = (id, section, o) => Object.assign({ id, section, label: id.replace(/-/g, ' '), key: '', joy: [] }, o);
@@ -43,14 +46,16 @@ const LISTS = () => JSON.parse(JSON.stringify({
   tgtPresets: { current: 1, presets: upTo(5, i => ({ index: i + 1, name: '', hasData: i < 2 })) },
   keys: { layer: 'a', layers: [{ id: 'a', name: 'Default', keys: { x: 'A' }, joy: {} }, { id: 'b', name: 'Night', keys: {}, joy: {} }], bgInput: false, battleDamage: true, lastPress: { seq: 3 },
     devices: [{ id: 'd1', key: 'k1', name: 'Left stick', on: true, n: 1 }, { id: 'd2', key: 'k2', name: 'Throttle', on: false, n: 2, hidden: true }],
-    binds: [bind('flares', 'COUNTERMEASURES', { key: 'F', joy: [{ d: 1, b: 4 }] }), bind('jammer', 'COUNTERMEASURES'), bind('soi-next', 'MFD NAVIGATION', { key: 'Tab' }), bind('layout-preset-1', 'MFD NAVIGATION', { key: 'Alpha1' }), bind('tgp-zoom', 'TARGETING POD', { joy: undefined, axis: [{ d: 1, a: 2 }] })] },
+    binds: [bind('flares', 'COUNTERMEASURES', { key: 'F', joy: [{ d: 1, b: 4 }] }), bind('jammer', 'COUNTERMEASURES'), bind('soi-next', 'MFD NAVIGATION', { key: 'Tab' }), bind('layout-preset-1', 'MFD NAVIGATION', { key: 'Alpha1' }), bind('master-mode-1', 'MASTER MODES', { joy: [{ d: 1, b: 7 }] }), bind('tgp-zoom', 'TARGETING POD', { joy: undefined, axis: [{ d: 1, a: 2 }] })] },
   themes: { active: 't1', themes: [{ id: 't1', name: 'Arctic', colors: { '--no-green-rgb': '#5ce1ff' }, code: 'X' }, { id: 't2', name: 'File', file: true, colors: {} }] },
   squad: { state: { role: 'leader', self: 'p1', selfName: 'Falcon', callsign: 'TALON', flight: 1, me: { callsign: 'TALON', flight: 1, number: 1, favorites: ['TALON'] }, pilots: { p2: { d: 'TALON 1-2' }, p3: { d: 'TALON 1-3' } }, members: [{ id: 'p2', name: 'Fox', aircraft: 'KR-67 Ifrit' }, { id: 'p3', name: 'Owl', aircraft: 'FS-12' }],
     pendingInvites: [{ leaderId: 'p9', leaderName: 'Widow', callsign: 'VIPER', flight: 2 }], pendingSent: [], faction: { squads: [{ callsign: 'VIPER', flight: 2, leader: 'p9', members: [{ id: 'p9', name: 'Widow' }] }] } } },
   td: { state: { assignments: { 100: ['p1', 'p2'] }, sent: {}, designated: [{ id: 100, n: 'Pantsir-S1' }], autoAccept: false } },
   players: [{ id: 'p5', name: 'Reaper', aircraft: 'FS-20', update: true }, { id: 'p6', name: 'Moth', aircraft: 'FS-12' }],
+  stat: { pilots: [{ id: 'p1', fuel: 72, weapons: [{ cat: 'aa', name: 'AAM-29 Scythe', ammo: 2, full: 2 }, { cat: 'gun', name: '20mm Rotary Cannon', ammo: 3, full: 500 }, { cat: '', name: 'Radar Jamming Pod', ammo: 0, full: 0 }] }, { id: 'p2', fuel: 11, weapons: [{ cat: 'ag', name: 'AGM-68', ammo: 0, full: 4 }] }] },
   rates: { fastHz: 10, contactHz: 4, tgpHz: 30, tgpResolution: 'native', tgpJpegQuality: 'mid', mapCallsignColors: true },
   layouts: { layouts: [{ id: 'l1', name: 'Strike', shell: 'cougar', data: '{"splitMode":true,"splitVariant":"tw","pages":["map","tgp"],"views":[]}' }, { id: 'l2', name: 'Other', shell: 'f35', data: '{}' }] },
+  soi: { excluded: [1] },
   docs: ['heartland.png', 'kadena.png', 'startup.jpg'], ext: [{ id: 'radio', label: 'Radio' }],
 }));
 
@@ -67,6 +72,7 @@ function nav() {
 }
 const GRID = { gridLabel: () => 'Kg53', gridToWorld: t => ({ x: 100, z: t.length }), gridEntryRange: () => ({ z: [3, 12], x: [3, 12] }) };
 const COLORS = '#39ff14';
+let StatRows = null;   // a module, so it's loaded before the sections run
 
 // Windows of different shapes take turns, so every section sees them all.
 const SHAPES = [[600, 600], [1600, 900], [500, 850]];
@@ -82,11 +88,11 @@ function setup(fit, state, o = {}) {
     const items = upTo(14, i => ({ id: 100 + i, t: KINDS[i % 6][0], x: 0.1 + (i % 5) * 0.2, y: 0.1 + (i % 4) * 0.25, c: 'rny'[i % 3], on: i % 5 === 0 }));
     ['rwr', 'rdr', 'hsd'].forEach(p => { live.scopes[p] = { items, ranges: p === 'rwr' ? [] : [10, 20, 40, 80], unit: 'NM', range: 2, mode: 'CEN', ready: true }; });
   }
-  live.nav = nav(); live.grid = GRID; live.callsigns = upTo(24, i => 'CALL' + i); live.sizeOf = () => ({ w: 1400, h: 1000 });
+  live.nav = nav(); live.grid = GRID; live.stat = StatRows; live.callsigns = upTo(24, i => 'CALL' + i); live.sizeOf = () => ({ w: 1400, h: 1000 });
   live.host = {
     openFile() {}, saveFile() {}, fullscreen: () => false, defaultColor: () => COLORS, extensions: () => [{ id: 'radio', name: 'Radio' }], captureKey(cb) { this.cb = cb; }, newId: p => p + '1', ownLayer: () => null, pickLayer() {},
     remote: () => false, setRemote() {}, sameComputer: () => true, fit: () => fit, setFit(sd, v) { fit[sd] = v; }, frame: () => ({ text: 'CONNECTED', ok: true, more: 'F16 MFD 1', ready: true }), bind() {}, pair() {},
-    profile: () => 'LEFT', profiles: () => ['LEFT', 'RIGHT'], useProfile() {}, deleteProfile() {}, display: k => display[k], stepDisplay: (k, d) => { display[k] += d * 10; }, resetDisplay(...ks) { ks.forEach(k => { display[k] = 100; }); }, setUp() {}, lineUp() {}, setStyle() {}, layout: (...a) => log.push(['layout', ...a]),
+    screenName: n => cleanName(n || 'LEFT'), cleanName, profile: () => 'LEFT', profiles: () => ['LEFT', 'RIGHT'], useProfile() {}, deleteProfile() {}, display: k => display[k], stepDisplay: (k, d) => { display[k] += d * 10; }, resetDisplay(...ks) { ks.forEach(k => { display[k] = 100; }); }, setUp() {}, lineUp() {}, setStyle() {}, layout: (...a) => log.push(['layout', ...a]), include: (...a) => log.push(['include', ...a]),
   };
   const pages = Object.assign({ radio: extension() }, PAGES);
   const screen = new Screen({ fit, live, pages, dialogues: C, later, changed() {}, arranged() {}, opened() {}, post: (p, m) => log.push([p, m]),
@@ -364,6 +370,67 @@ for (const [fit, state] of [[F5(), one('tgp')], [F5(), two('tgp', 'map')], [F5()
   hold(); assert.strictEqual(page(), 'rwr');
 }
 {
+  // Master modes: a mode is applied, made, and given a layout for this screen without losing the others.
+  const { screen, live, log } = setup({ t: 8, l: 8, r: 8, b: 8, rk: true }, one('map')), d = screen.parts[0], modes = () => live.get('master-mode-push').data.modes;
+  d.openWin('modes');
+  press(screen, 'APPLY');
+  assert.deepStrictEqual(log.pop(), ['master-mode.load', { index: 1 }]);
+  press(screen, 'CHANGE'); press(screen, 'AS IS');
+  let [cmd, sent] = log.pop();
+  assert.deepStrictEqual([cmd, sent.index, sent.wname, JSON.parse(sent.text)], ['master-mode.save', 1, 'STRIKE', { screens: { TABLET: 'l2', OLD: 'gone' }, hud: 1, tgt: 4, combat: 'ag' }]);
+  assert.deepStrictEqual(d.win[0].view().lines.filter(r => r.acts && /layout/.test(r.d)).map(r => r.t), ['LEFT', 'RIGHT', 'COPILOT'], 'COUGAR windows, on other devices too');
+  press(screen, 'STRIKE', d);   // the COUGAR layout called Strike
+  assert.strictEqual(modes()[0].screens.LEFT, 'l1');
+  press(screen, 'BACK');
+  d.win[0].s.sel.lv0 = 1;
+  press(screen, 'CREATE');
+  for (const k of ['s', 'e', 'a', ' ', 'd', 'Enter']) C.type(d.win[0].s, k);
+  d.tidy();
+  assert.strictEqual(modes()[1].name, 'SEAD', 'the plugin takes no spaces');
+  assert.match(check(screen, 'a new mode'), />SEAD</);
+}
+{
+  // Everything the other layouts' SAVE and LOAD popups do, with the frame's buttons.
+  const { screen, live, log } = setup({ t: 8, l: 8, r: 8, b: 8, rk: true }, two('map', 'tgp')), d = screen.parts[1], line = () => { screen.svg(); const w = d.win[d.win.length - 1], v = w.view(); return v.lines[w.s.sel['lv' + w.s.lv.length]].t; };
+  screen.bring('lyt', 1).want = 'save';
+  assert.strictEqual(line(), 'NEW LAYOUT');
+  screen.bring('lyt', 1).want = 'load';
+  assert.deepStrictEqual([line(), d.win.length], ['STRIKE', 1], 'the same window, at the first layout');
+  press(screen, 'KEY', d);
+  assert.match(check(screen, 'a layout\'s key'), />KEY FOR STRIKE</);
+  assert.strictEqual(line(), 'LAYOUT PRESET 1');
+  press(screen, 'KEYBOARD', d);
+  live.host.cb({ key: 'G' });
+  assert.deepStrictEqual(log.pop(), ['keybind.set-key', { layer: '', bind: 'layout-preset-1', key: 'G', on: true }]);
+  press(screen, 'BACK', d);
+  assert.strictEqual(line(), 'STRIKE', 'back in LAYOUTS');
+  d.win[0].s.sel.lv0 = 2;
+  assert.strictEqual(line(), 'SOI');
+  press(screen, 'BOTTOM', d); assert.deepStrictEqual(log.pop(), ['include', 1, true]);
+  press(screen, 'TOP', d); assert.deepStrictEqual(log.pop(), ['include', 0, false]);
+  assert.deepStrictEqual(live.list('soi').excluded, [0]);
+  // Over another window, closing it leads back there.
+  press(screen, 'CLOSE', d); d.openWin('modes'); press(screen, 'KEY', d);
+  assert.strictEqual(line(), 'MASTER MODE 1');
+  screen.bring('lyt', 1); press(screen, 'BACK', d); press(screen, 'BACK', d);
+  assert.match(check(screen, 'back in MODES'), />MASTER MODES</);
+}
+{
+  // STAT is for a squad's leader, and says so to everyone else.
+  const { screen, live, log } = setup(F5(), one('stat'));
+  assert.match(screen.svg(), />11%</);
+  assert.deepStrictEqual(status(live, 'stat'), ['fuel 11%', 'r']);
+  live.lists.squad.state.role = 'member';
+  assert.match(check(screen, 'STAT for a member'), /ONLY A SQUAD LEADER/);
+  // RWR's list of missiles is the page's own. The button follows what the page reports.
+  screen.open(screen.parts[0], 'rwr'); press(screen, 'LIST');
+  assert.deepStrictEqual(log.pop(), ['rwr', { action: 'toggle-list' }]);
+  const lined = () => { check(screen, 'RWR'); const d = screen.parts[0]; return Object.keys(d.K).filter(k => d.K[k].line !== undefined).map(k => k[0]); };
+  assert.ok(lined().includes('r'));
+  screen.states.rwr.list = true;
+  assert.ok(lined().length > 2 && !/[rb]/.test(lined().join('')), 'no line crosses the list');
+}
+{
   // AUTO: out at once when an enemy no longer fits, in only after a while, and off when a range is chosen.
   const { screen, live } = setup(F5(), one('tgt')), d = screen.parts[0], s = screen.states.tgt;
   let t = 0;
@@ -450,7 +517,7 @@ SECTIONS.glass = () => {
   }
 };
 
-if (!isMainThread) SECTIONS[workerData]();
+if (!isMainThread) import('../../pages/stat/stat-rows.js').then(m => { StatRows = m; SECTIONS[workerData](); });
 else {
   const only = process.argv[2], names = Object.keys(SECTIONS).filter(n => !only || n.includes(only));
   let left = names.length;

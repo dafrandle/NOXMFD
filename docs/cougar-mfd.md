@@ -2,9 +2,9 @@
 
 ## Status
 
-Branch `feature/cougar-mfd`, on upstream 0.90.0 (Nuclear Option 0.35). The dashboards, the menu, the
-dialogues and TAC are built and pass `tools/ci-check.ps1` and the checks in the `serve_web.py` harness.
-None of them has been used in the game or on a real frame yet: see "Live-game verification".
+Branch `feature/cougar-mfd`, on upstream 0.94.0. The dashboards, the menu, the dialogues and TAC are built,
+pass `tools/ci-check.ps1` and the checks in the `serve_web.py` harness, and have been flown with. STAT,
+master modes, RWR's LIST and MAP CFG's contact settings have not: see "Live-game verification".
 
 ## Goal
 
@@ -21,7 +21,8 @@ shared plumbing:
   commands only a game can carry out (locks, switches, weapons, the HUD, routes) to the mock telemetry.
   The keyboard's letters and digits stand in for a frame's buttons there.
   The other layouts' harness pages still drop those.
-- `pages/lyt/`: a COUGAR card, which navigates the top window to `/cougar` itself.
+- `pages/lyt/`: a COUGAR card, which navigates the top window to `/cougar` itself, and the name of the view
+  in the master mode editor, which `Http/ScreenNames.cs` accepts.
 - The telemetry frame's contact category (`c`: a, m, g, s, b) and subtype (`k`: TRUCK ... R_SAM, RDR, a
   ship's or building's type), the RWR emitter's unit `id`, and the binding events (OSB binding).
 
@@ -89,7 +90,7 @@ with and without rockers, in full view and in both parts of a split, and presses
 ## Dashboards
 
 A dashboard is a page to watch, with the few controls it needs. MAP, TAC, FCR, HSD, RWR, TGP, WPN, ADI,
-HSI, ENG, FUEL, SYS, RTD, SPD, AKF, OBJ, MIS, PAL, BDF, DOC, and an extension's page.
+HSI, ENG, FUEL, SYS, RTD, SPD, AKF, OBJ, MIS, PAL, BDF, STAT, DOC, and an extension's page.
 
 - **ADI, HSI, ENG, FUEL** have the buttons to each other in one row that has the same order on all four.
 - **FCR, HSD, RWR**: a line joins each contact to a button, which locks or unlocks it, and its name is
@@ -100,6 +101,10 @@ HSI, ENG, FUEL, SYS, RTD, SPD, AKF, OBJ, MIS, PAL, BDF, DOC, and an extension's 
   press on the frame still goes to the contact that had the button. Each button with a line has a number,
   and so does the name of its contact, both in the contact's color. A number always belongs to the same button. Where names have no
   room, the number stays.
+- **RWR** has LIST, the stock page's table of incoming missiles (`docs/advanced-rwr.md`). While it's shown,
+  contacts only have buttons on the sides away from it, so that no line crosses it.
+- **STAT** shows a squad's leader each pilot's fuel and munitions (`docs/flight-lead-page.md`), and what the
+  picked pilot carries. It's drawn on the glass from the stock page's own model (`pages/stat/stat-rows.js`).
 - **HSD** has two closer ranges than the other layouts' HSD: 2 and 5 NM in CEN, 3 and 7.5 in DEP. The HSD
   in the game's cockpit shows its own closest range meanwhile (`rdr/cougar-hsd.js`).
 - **WPN** arms, steps through the weapons or picks one (when there are enough buttons), and changes the
@@ -123,7 +128,7 @@ off, until a page is chosen there.
 
 ## Dialogues
 
-A dialogue is something to work through: SEL, ROUTES, SQUAD, TD, INBOX, HUD, KEYS, LAYOUTS, THEMES, MAP
+A dialogue is something to work through: SEL, ROUTES, SQUAD, TD, INBOX, HUD, KEYS, LAYOUTS, MODES, THEMES, MAP
 CFG, TGP CFG, SETTINGS, EXTRAS, and MAP's REF. It opens as a window over the page, which stays visible
 around its edge, and it takes every button of the frame until it's closed, in a split too. Closing it
 leads back to where it was opened: the page, or the menu. Only LOAD in LAYOUTS and OPEN in EXTRAS
@@ -138,6 +143,20 @@ change the page.
   While it waits for a key, `cougar-host.js` keeps that key from doing anything else.
 - Importing a route, a theme or a key layer isn't here. CLASSIC's pages do that, with a mouse. Exports
   are browser downloads.
+
+## Master modes
+
+A master mode (`docs/master-mode.md`) sets up every screen, the filters and the combat mode with one press.
+
+- A Cougar window's screen name is its profile, written the way the plugin writes names: capitals, no
+  spaces, 12 characters. Two profiles that differ only after that count as one screen.
+- `cougar-master.js` reports the name and loads the active mode's layout, by the rules in
+  `shell/shared/master-screen.js`. It remembers per profile which press it has handled, so a reload keeps
+  pages that were changed since.
+- MODES applies, makes, changes and clears the modes. It gives layouts to the Cougar windows that are
+  connected and to this browser's profiles, and shows the other screens without changing them.
+- The LYT page of the other layouts lists a Cougar window as COUGAR and offers it Cougar layouts. That
+  needs the view's name in `ScreenNames.cs` and in `pages/lyt/master-modes.js`.
 
 ## Pages, split and PIN
 
@@ -267,7 +286,11 @@ and uses a real one as soon as it arrives.
   a browser session restore brings the right MFD back.
 - A profile holds the pages, the saved views, the frame's button counts and label positions, and
   brightness and contrast, in the browser (`cougar-profile:<NAME>`). Its frame bindings are on the game PC.
-- LAYOUTS saves the glass to the layout library the three layouts share (`shell: 'cougar'`).
+- LAYOUTS saves the glass to the layout library the three layouts share (`shell: 'cougar'`). The SAVE LAYOUT
+  and LOAD LAYOUT keys open it, on NEW LAYOUT or on the first layout, because the popups the other layouts
+  open need a mouse. Its SOI row says which parts of the window the SOI keys go to, which a layout keeps.
+- KEY in LAYOUTS and MODES opens the binds of the picked layout or mode. Only the first five layouts can
+  have a key.
 
 ## Setting up a frame
 
@@ -337,4 +360,7 @@ To check in the game, with a real frame:
 - SQUAD, TD and INBOX with a second player.
 - ENG and FUEL against a live engine, since `avn.js` passes the throttle readout through the paint
   functions `cougar-eng.js` wraps.
+- Master modes: one press changing two Cougar windows, the filters and the combat mode together, and a
+  Cougar window beside a CLASSIC one.
+- STAT with a second player, and RWR's LIST under fire: whether the scope is still large enough beside it.
 - How often it redraws with many contacts, and whether that costs frames on the game PC.

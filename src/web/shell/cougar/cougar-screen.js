@@ -143,6 +143,13 @@
       const d = this.owner(k), it = d.K[k];
       if (it && it.hold) { it.hold(); d.tidy(); }
     }
+    // Opens a dialogue from a key instead of a button: over what is open, or on the part with the game's
+    // focus. One that is open already goes back to its first level. Returns what it remembers.
+    bring(id, part) {
+      const d = this.parts.find(x => x.modal) || this.parts[part] || this.parts[0], i = d.win ? d.win.findIndex(w => w.page === id) : -1;
+      if (i < 0) d.openWin(id); else { d.win.length = i + 1; d.win[i].s.lv.length = d.win[i].base; }
+      return d.win[d.win.length - 1].s;
+    }
     // A press on a row of a window, which only the mouse can do when the rows have no buttons.
     row(i) {
       const d = this.parts.find(x => x.modal), r = d && d.rows;

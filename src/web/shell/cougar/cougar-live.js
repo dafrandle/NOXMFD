@@ -15,11 +15,13 @@
     themes:     ['/themes', 'themes-push'],
     squad:      ['/squad', 'sqd-state'],
     td:         ['/td-state', 'td-state-push'],
+    stat:       ['/stat-state', 'stat-state-push'],
     players:    ['/server-players', 'server-players-push'],
     hudPresets: ['/hud-presets'],
     tgtPresets: ['/tgt-presets'],
     rates:      ['/rates-config'],
     layouts:    ['/layout-options'],
+    soi:        ['/soi-excluded'],   // cougar.js adds which window
     pressed:    ['/keybinds-pressed'],
     docs:       ['/doc-list'],
     ext:        ['/ext-manifest'],

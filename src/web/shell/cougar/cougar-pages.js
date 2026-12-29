@@ -54,13 +54,13 @@
     s.seats = [...s.seats.slice(0, size), ...Array(size)].slice(0, size).map(id => id ?? (wait.length ? wait.shift().id : null)).concat(wait.map(c => c.id));
     return s.seats.map(id => id === null ? null : by.get(id));
   }
-  const dotGroup = (s, d) => {
+  const dotGroup = (s, d, sides = 'lr', tiers = ['lr', 'tb']) => {
     const seats = seat(s, d.live.scope(d.page).items, Math.max(1, d.n('air')));
     const one = c => !c ? { t: '', off: true, free: true } : { t: c.t, line: c.id, c: c.c, cur: c.on, off: !s.lines, go: () => {
       c.on = !c.on;   // until the page reports what the game did
       d.live.send(c.on ? 'target.select' : 'target.deselect', { id: c.id });
     } };
-    return G('air', 'CONTACTS', 'lr', upTo(MOST, n => upTo(n, i => one(seats[i - 1]))), { opt: true, spread: true, tiers: ['lr', 'tb'] });
+    return G('air', 'CONTACTS', sides, upTo(MOST, n => upTo(n, i => one(seats[i - 1]))), { opt: true, spread: true, tiers });
   };
   const scope = (init, more) => Object.assign({
     init: Object.assign({ lines: true, names: true }, init),
@@ -79,7 +79,11 @@
   const rangeRk = d => ({ c: 'RANGE', f: k => stepRange(d, k) });
 
   const PAGES = { tgt: Tac.page };
-  PAGES.rwr = scope({}, { groups: (s, d) => [declutter(s), dotGroup(s, d), d.links('rdr', 'hsd', 'tgt', 'map', 'tgp', 'wpn', 'afm', 'adi')] });
+  PAGES.rwr = scope({}, { groups: (s, d) => [declutter(s),
+    // The page's own table of incoming missiles. The page remembers whether it's shown, and reports it.
+    G('list', 'MISSILES', 'tblr', [[{ t: 'LIST', on: !!s.list, go: () => d.post('toggle-list') }]], { opt: true }),
+    // The table is beside the scope, or below it in a part taller than wide. Lines to these sides miss it.
+    s.list ? dotGroup(s, d, d.size === 40 ? 'lb' : 'lt', d.size === 40 ? ['l', 'b'] : ['l', 't']) : dotGroup(s, d), d.links('rdr', 'hsd', 'tgt', 'map', 'tgp', 'wpn', 'afm', 'adi')] });
   PAGES.rdr = scope({}, {
     groups: (s, d) => [rangeGroup(d), declutter(s),
       G('unlock', 'UNLOCK', 'tblr', [[act('UNLOCK', () => d.live.send('tgt.clear'), { k: 'UNLK' })]], { opt: true, late: true }),
@@ -252,6 +256,45 @@
   PAGES.bdf = { groups: (s, d) => [d.links('pal', 'akf', 'obj', 'mis', 'doc', 'map')] };
   PAGES.mis = { groups: (s, d) => [scrollGroup(d), d.links('obj', 'map', 'doc', 'akf', 'pal', 'bdf')], rk: (s, d) => [scrollRk(d)] };
 
+  // The squad's fuel and munitions, for its leader. Everyone else gets no data from the game.
+  const flight = d => { const st = (d.live.list('squad') || {}).state; return st && st.role === 'leader' && d.live.stat ? d.live.stat.buildRows(st, d.live.list('stat')) : null; };
+  const FUEL = { low: 'r', warn: 'a', none: 'n' };
+  PAGES.stat = {
+    init: { id: '' },
+    opened: d => d.live.load('squad', 'stat'),
+    groups: (s, d) => {
+      const rows = flight(d) || [], at = Math.max(0, rows.findIndex(r => r.id === s.id)), go = k => { const r = rows[lim(at + k, 0, rows.length - 1)]; if (r) s.id = r.id; };
+      const pick = G('pick', 'PILOT', 'lrbt', [[act('▲ UP', () => go(-1), { k: '▲' }), act('▼ DOWN', () => go(1), { k: '▼' })],
+        ...(rows.length > 2 ? [rows.map((r, i) => ({ t: String(r.name).toUpperCase(), k: 'P' + (i + 1), cur: i === at, go: () => { s.id = r.id; } }))] : [])]);
+      return [...(rows.length ? [pick] : []), d.links('sqd', 'td', 'tgt', 'map', 'rdr', 'inbox')];
+    },
+    draw: (s, R, d) => {
+      const rows = flight(d), mid = (t, y, c = 'w', z = 30) => tt(R.x + R.w / 2, R.y + R.h / 2 + y, t, c, 'middle', fitSize(t, R.w - 20, z));
+      if (!rows) return d.live.list('squad') ? mid('ONLY A SQUAD LEADER GETS THIS', -8) + mid('SQUAD is where a squad is made', 28, 'n', 24) : mid('READING FROM THE GAME', 0, 'n');
+      const S = d.live.stat, at = Math.max(0, rows.findIndex(r => r.id === s.id)), who = rows[at], arms = who.weapons, lines = Math.max(1, Math.ceil(arms.length / 2));
+      // A heading, the pilots, the total, and then what the picked pilot carries, where there's room for it.
+      const lh = lim(R.h / (rows.length + lines + 3.2), 32, 56), z = Math.min(26, lh * 0.56, R.w / 34), n = Math.min(rows.length, Math.max(1, Math.floor(R.h / lh - 1.8))), first = lim(at - n + 2, 0, rows.length - n);
+      const X = f => R.x + R.w * f, cols = S.CATEGORIES.map((c, i) => [c, X(0.62 + i * 0.115)]);
+      const row = (r, y, name, c) => {
+        const b = y + lh * 0.68, tone = FUEL[S.fuelClass(r.fuel)] || 'g', cell = q => !q.full ? ['—', 'n'] : !q.ammo ? ['0', 'r'] : null;
+        return tt(R.x + 8, b, name, c, 'start', fitSize(name, R.w * 0.28, z)) + (r.fuel === null ? '' : box(X(0.31), y + lh * 0.34, R.w * 0.1, lh * 0.32) + box(X(0.31), y + lh * 0.34, R.w * 0.1 * lim(r.fuel / 100, 0, 1), lh * 0.32, 'f-' + tone)) +
+          tt(X(0.515), b, r.fuel === null ? '—' : r.fuel + '%', tone, 'end', z) + cols.map(([k, x]) => { const q = r.sums[k.id], [t, tc] = cell(q) || [k.pct ? S.gunPct(q) + '%' : `${q.ammo}/${q.full}`, 'g']; return tt(x, b, t, tc, 'middle', z); }).join('');
+      };
+      const top = R.y + lh * 0.7, sum = top + n * lh, last = sum + lh, more = Math.floor((R.y + R.h - last - lh) / (lh * 0.85));
+      const head = tt(R.x + 8, R.y + lh * 0.5, 'PILOT', 'n', 'start', z * 0.8) + tt(X(0.515), R.y + lh * 0.5, 'FUEL', 'n', 'end', z * 0.8) + cols.map(([k, x]) => tt(x, R.y + lh * 0.5, k.label, 'n', 'middle', z * 0.8)).join('');
+      const list = rows.slice(first, first + n).map((r, i) => {
+        const y = top + i * lh;
+        return (r.id === who.id ? box(R.x, y + 2, R.w, lh - 4, 'pickrow') : '') + row(r, y, String(r.name).toUpperCase(), !r.aircraft ? 'n' : r.self ? 'a' : 'w') + line(R.x, y + lh, R.x + R.w, y + lh, 'track', 1);
+      }).join('');
+      const label = `${who.name}, ${who.aircraft || 'NO AIRCRAFT'}`.toUpperCase();
+      const carried = more < 1 ? '' : tt(R.x + 8, last + lh * 0.75, label, 'n', 'start', fitSize(label, R.w - 16, z * 0.9)) + arms.slice(0, more * 2).map((w, i) => {
+        const x = i % 2 ? X(0.51) : R.x + 8, y = last + lh * (1.6 + (i >> 1) * 0.85), out = w.full && !w.ammo, name = String(w.name).toUpperCase();
+        return tt(x, y, name, out ? 'r' : 'w', 'start', fitSize(name, R.w * 0.33, z * 0.9)) + (w.full ? tt(x + R.w * 0.46, y, `${w.ammo}/${w.full}`, out ? 'r' : 'g', 'end', z * 0.9) : '');
+      }).join('');
+      return head + list + row(S.buildTotal(rows), sum, 'SQUAD', 'c') + line(R.x, sum, R.x + R.w, sum, 's-n', 2) + carried;
+    },
+  };
+
   // Objectives are remembered by name: their order changes as they're completed.
   const goals = d => d.live.get('obj').items || [];
   const DONE = 2;
@@ -321,7 +364,7 @@
   PAGES.main = { menu: true, groups: () => [] };
 
   const NAMES = { main: 'MAIN', rdr: 'FCR', hsd: 'HSD', rwr: 'RWR', tgp: 'TGP', tgt: 'TAC', wpn: 'WPN', map: 'MAP', rtd: 'RTD', spd: 'SPD', adi: 'ADI', hsi: 'HSI', avn: 'ENG', fuel: 'FUEL', afm: 'SYS', akf: 'AKF', obj: 'OBJ', mis: 'MIS', pal: 'PAL', bdf: 'BDF', doc: 'DOC',
-    inbox: 'INBOX', sqd: 'SQUAD', td: 'TD', ext: 'EXTRAS', hud: 'HUD', key: 'KEYS', lyt: 'LAYOUTS', set: 'SETTINGS', ui: 'THEMES', mapcfg: 'MAP CFG', tgpcfg: 'TGP CFG', wpt: 'ROUTES', sel: 'SEL' };
+    inbox: 'INBOX', sqd: 'SQUAD', td: 'TD', stat: 'STAT', modes: 'MODES', ext: 'EXTRAS', hud: 'HUD', key: 'KEYS', lyt: 'LAYOUTS', set: 'SETTINGS', ui: 'THEMES', mapcfg: 'MAP CFG', tgpcfg: 'TGP CFG', wpt: 'ROUTES', sel: 'SEL' };
 
   const api = { PAGES, NAMES, REPEAT, extension, seat };
   if (node) module.exports = api; else root.CougarPages = api;

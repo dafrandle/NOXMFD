@@ -14,8 +14,8 @@
     nav:   ['NAVIGATION', 'tblr', ['map', 'rtd', 'spd']],
     flt:   ['FLIGHT', 'bltr', ['adi', 'hsi', 'avn', 'fuel', 'afm']],
     miss:  ['MISSION', 'lbtr', ['akf', 'obj', 'mis', 'pal', 'bdf']],
-    sq:    ['SQUAD', 'lbtr', ['inbox', 'sqd', 'td', 'ext']],
-    setup: ['SETUP', 'btlr', ['hud', 'key', 'lyt', 'set']],
+    sq:    ['SQUAD', 'lbtr', ['inbox', 'sqd', 'td', 'stat', 'ext']],
+    setup: ['SETUP', 'btlr', ['hud', 'key', 'lyt', 'modes', 'set']],
     look:  ['DISPLAY', 'tblr', ['ui', 'mapcfg', 'tgpcfg']],
     plan:  ['PLANNING', 'rtlb', ['wpt', 'sel', 'doc']],
     tools: ['TOOLS', 'rltb', []],
@@ -44,7 +44,7 @@
       const opt = (id, ids, name = '') => G('o' + id, name, GROUPS[id] ? GROUPS[id][1] : 'rltb', [[], ids.map(at)]);
       const swap = sh.split ? [G('swap', '', 'rtlb', [[], [{ t: 'FLIP', s: 'top, bottom', go: () => sh.swap(this) }]])] : [];
       const big = ['sens', 'tac', 'nav', 'flt', 'miss'];
-      const direct = [opt('doc', ['doc']), opt('inbox', ['inbox']), ...swap, opt('plan', ['wpt', 'sel'], 'PLANNING'), opt('sq', ['sqd', 'td', 'ext'], 'SQUAD'),
+      const direct = [opt('doc', ['doc']), opt('inbox', ['inbox']), ...swap, opt('plan', ['wpt', 'sel'], 'PLANNING'), opt('sq', ['sqd', 'td', 'stat', 'ext'], 'SQUAD'),
         opt('setup', GROUPS.setup[2], 'SETUP'), opt('look', GROUPS.look[2], 'DISPLAY')];
       const tries = sub === 'tools' ? [[...['sq', 'setup', 'look', 'plan'].map(g), ...swap]]
         : sub === 'more' ? [[g('miss'), one('tools'), ...direct.slice(0, 2), ...swap]]

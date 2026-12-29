@@ -79,6 +79,8 @@
          through the store's own ConfigDir/LogWarning seam; DeviceId.cs is linked below. -->
     <Compile Include="..\..\src\plugin\Stores\CougarBindStore.cs" Link="Source\CougarBindStore.cs" />
     <Compile Include="..\..\src\plugin\Input\CougarFrameLogic.cs" Link="Source\CougarFrameLogic.cs" />
+    <!-- MasterModeStore.cs (docs/master-mode.md) — BCL-only, same seam as ThemeStore. -->
+    <Compile Include="..\..\src\plugin\Stores\MasterModeStore.cs" Link="Source\MasterModeStore.cs" />
     <Compile Include="..\..\src\plugin\Http\CommandContentType.cs" Link="Source\CommandContentType.cs" />
     <!-- TelemetryAssets.cs (docs/plugin-efficiency-audit.md findings 13/14) — only its two pure
          decision helpers (AcceptsGzip, IsCompressibleContentType) get exercised here; the file's

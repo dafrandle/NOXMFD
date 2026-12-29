@@ -26,6 +26,13 @@
     sel: v => [many((v.get('targets').items || []).length, 'target')],
     inbox: v => { const n = C.waitingFor(v).length; return n ? [n + ' waiting', 'a'] : ['empty']; },
     sqd: v => { const s = (v.list('squad') || {}).state || {}; return [s.role === 'leader' ? 'leading' : s.role === 'member' ? 'member' : 'not in one']; },
+    stat: v => {
+      const s = (v.list('squad') || {}).state;
+      if (!s || s.role !== 'leader' || !v.stat) return ['leader only'];
+      const least = v.stat.buildRows(s, v.list('stat')).filter(r => r.fuel !== null).sort((a, b) => a.fuel - b.fuel)[0];
+      return least ? ['fuel ' + least.fuel + '%', { low: 'r', warn: 'a' }[v.stat.fuelClass(least.fuel)] || 'n'] : ['nobody flying'];
+    },
+    modes: v => { const d = v.get('master-mode-push').data || {}, on = d.active && d.modes[d.active - 1]; return [on ? low(on.name) : 'none in use']; },
     ext: v => { const n = (v.list('ext') || []).length; return n ? [many(n, 'page')] : ['none']; },
     lyt: v => [low(v.host && v.host.profile())],
   };

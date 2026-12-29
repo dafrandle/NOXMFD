@@ -52,13 +52,17 @@
   // ── The game ────────────────────────────────────────────────────────────────────────────
   const live = new CougarLive.Live({
     send: sendCommand, later: (fn, ms) => setTimeout(fn, ms), changed,
-    read: url => fetch(url, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
+    read(url) {
+      if (url === '/soi-excluded') { if (!soi.cid) return Promise.reject(new Error('not connected')); url += '?cid=' + encodeURIComponent(soi.cid); }
+      return fetch(url, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    },
   });
   live.nav = WaypointsStore;
   live.sizeOf = url => frames.sizes.get(url) || null;
-  // Two helpers that only exist as modules.
+  // Helpers that only exist as modules.
   quiet(import('/assets/services/telemetry-source.js').then(m => { live.grid = m; changed(); }));
   quiet(import('/assets/pages/sqd/callsigns.js').then(m => { live.callsigns = m.SQUAD_CALLSIGNS; changed(); }));
+  quiet(import('/assets/pages/stat/stat-rows.js').then(m => { live.stat = m; changed(); }));
   live.slices['wpt-routes'] = { mfd: true, type: 'wpt-routes', data: WaypointsStore.load() };
 
   // ── The screen ──────────────────────────────────────────────────────────────────────────
@@ -68,7 +72,7 @@
   const frames = new CougarFrames.Frames({
     frames: $('frames'), pictures: $('pictures'), slices: () => live.slices, picture: changed,
     size: () => [stage.clientWidth, stage.clientHeight],
-    added: (page, f) => wireLayoutKeydown(f),
+    added: (page, f) => wireKeys(f),
     loaded(page) {
       if (page === 'tgp') applyDisplay();
       if (page === 'akf') frames.post('akf', { action: 'cougar-akf-view', view: screen.states.akf.view });
@@ -253,10 +257,34 @@
     screen.apply(state);
     (state && Array.isArray(state.soi) ? state.soi : []).forEach((on, n) => send('soi.include', { cid: soi.cid, n, on: on !== false }));
   }
-  const { loadSlotAct, handleLayoutKeydown, wireLayoutKeydown } = LayoutKeydown.makeLayoutKeydownHandlers('cougar', () => screen.views.capture(), applyLayout, () => {
-    const labels = screen.split ? ['Include TOP pane in SOI', 'Include BOTTOM pane in SOI'] : ['Include full view in SOI'];
-    return { cid: soi.cid, labels, names: labels };
-  });
+  // What a layout holds: the arrangement, and which parts the SOI keys go to when that is known.
+  function arrangement() {
+    const list = live.list('soi');
+    return Object.assign(screen.views.capture(), list ? { soi: screen.parts.map((_, n) => !list.excluded.includes(n)) } : {});
+  }
+  const { loadSlotAct, loadById } = LayoutKeydown.makeLayoutKeydownHandlers('cougar', arrangement, applyLayout);
+  // The SAVE LAYOUT and LOAD LAYOUT keys open LAYOUTS here, because the popups the other layouts use need a
+  // mouse. A key pressed inside a page's frame never reaches this window, so each frame gets the handler too.
+  function layoutKey(e) {
+    const t = e.target;
+    if (e.metaKey || (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))) return;
+    const act = LayoutKeybinds.match(e), slot = /^slot-(\d)$/.exec(act || '');
+    if (!act || wizard.active()) return;
+    e.preventDefault();
+    if (slot) { loadSlotAct('layout-preset-' + slot[1]); return; }
+    if (e.repeat) return;
+    screen.bring('lyt', soi.part).want = act;
+    changed();
+  }
+  function wireKeys(frame) {
+    const attach = () => { try { frame.contentWindow.addEventListener('keydown', layoutKey); } catch (e) { /* not ours to listen to */ } };
+    frame.addEventListener('load', attach);
+    attach();
+  }
+
+  // The active master mode's layout for this window. storage() because reading it throws when it's blocked.
+  const storage = () => { try { return sessionStorage; } catch (e) { return null; } };
+  const master = new CougarMaster.Master({ profile, store: storage(), send, load: loadById });
 
   // ── The frame ───────────────────────────────────────────────────────────────────────────
   const wizard = CougarWizardUi.create({
@@ -292,13 +320,15 @@
     remote: () => RemoteKeybinds.isEnabled(), setRemote: on => RemoteKeybinds.setEnabled(on), sameComputer: () => RemoteKeybinds.state().samePc,
     fit: () => fit, setFit, setUp: () => wizard.startSetup(), lineUp: () => wizard.startAlign(),
     frame: frameState, bind: () => wizard.startBind(), pair: () => wizard.startPair(),
+    screenName: n => CougarMaster.cleanName(n || profile), cleanName: CougarMaster.cleanName,
     profile: () => profile, profiles: () => Profile.list(localStorage), useProfile: openProfile, deleteProfile,
     display: kind => Math.round(display[kind] * 100), stepDisplay, resetDisplay,
+    include: (n, on) => send('soi.include', { cid: soi.cid, n, on }),
     setStyle(name) { setStyle(name); location.href = name === 'f35' ? '/f35' : '/'; },
     layout(op, item, name) {
       if (op === 'load') { try { applyLayout(JSON.parse(item.data)); } catch (e) { LayoutStore.warn('loading ' + item.name)(e); } }
-      else if (op === 'save') layoutDone(LayoutStore.save(name, 'cougar', screen.views.capture()));
-      else if (op === 'update') layoutDone(LayoutStore.update(item.id, item.name, screen.views.capture()));
+      else if (op === 'save') layoutDone(LayoutStore.save(name, 'cougar', arrangement()));
+      else if (op === 'update') layoutDone(LayoutStore.update(item.id, item.name, arrangement()));
       else if (op === 'rename') layoutDone(LayoutStore.rename(item.id, name));
       else layoutDone(LayoutStore.remove(item.id));
     },
@@ -315,12 +345,13 @@
     grid: (page, m) => { if (page === 'map') live.map.grid = !!m.on; },
     slew: (page, m) => { if (page === 'map') live.map.slew = !!m.on; },
     'akf-compact': (page, m) => { if (page === 'akf') screen.states.akf.compact = !!m.on; },
+    'rwr-list': (page, m) => { if (page === 'rwr') screen.states.rwr.list = !!m.on; },
     'cougar-scope': (page, m) => { live.scopes[page] = m; },
     'wpt-routes-request': page => frames.post(page, { type: 'wpt-routes', data: WaypointsStore.load() }),
   };
   // From the telemetry tap, apart from the telemetry itself.
   const FROM_TAP = {
-    'soi-cid': m => { soi.cid = m.cid || ''; reportPanes(); },
+    'soi-cid': m => { soi.cid = m.cid || ''; reportPanes(); master.connected(soi.cid); },
     'cougar-press': m => (Array.isArray(m.data) ? m.data : []).forEach(framePress),
     'cougar-state': m => wizard.state(m.data),
     soi: soiFocus,
@@ -341,20 +372,21 @@
     if (FROM_TAP[m.type]) { FROM_TAP[m.type](m); return; }
     if (m.type === 'themes-push') ThemeLive.apply(window, m.data && m.data.css);
     if (m.type === 'status') lost.update(m.cls);
+    if (m.type === 'master-mode-push') master.state(m.data);
     if (m.type === 'map-frame' && m.didEnd) live.tac.reset();
     live.take(m, performance.now() / 1000);
     frames.feed(m.type);
     changed();
   });
-  mapTap.contentWindow.postMessage({ mfd: true, action: 'sysdmg-request' }, '*');
+  mapTap.contentWindow.postMessage({ mfd: true, action: 'held-request' }, '*');
 
   window.addEventListener('wptroutes:changed', () => {
     live.slices['wpt-routes'] = { mfd: true, type: 'wpt-routes', data: WaypointsStore.load() };
     frames.feed('wpt-routes');
     changed();
   });
-  window.addEventListener('keydown', handleLayoutKeydown);
-  wireLayoutKeydown(mapTap);
+  window.addEventListener('keydown', layoutKey);
+  wireKeys(mapTap);
   // A button that is down when the window goes away never sends its release.
   document.addEventListener('visibilitychange', () => { if (document.hidden) Object.keys(presses).forEach(k => { clearTimeout(presses[k].timer); delete presses[k]; }); else changed(); });
 
@@ -369,7 +401,8 @@
     ready = true;
     screen.apply(Array.isArray(saved.pages) ? saved : null);
     if (settingUp) wizard.startSetup();
+    master.start();
   });
   // The dialogues and the menu's status lines show these before anyone opens them.
-  live.load('squad', 'td');
+  live.load('squad', 'td', 'stat');
 })();

@@ -68,6 +68,8 @@
     if (m.hz !== undefined) d[RATE[m.group] || 'fastHz'] = m.hz;
     else if (/^(tgpResolution|tgpQuality)$/.test(m.group)) d.tgpResolution = m.wname;
     else if (m.group === 'tgpJpegQuality') d.tgpJpegQuality = m.wname;
+    else if (m.group === 'mapContactOpacity') d.mapContactOpacity = m.index;
+    else if (m.group === 'mapFilteredContacts') d.mapFilteredContacts = m.wname;
     else d[m.group] = m.wname === 'on' || !!m.on;
   }
   function hud(d, m) {

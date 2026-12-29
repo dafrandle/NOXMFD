@@ -125,9 +125,17 @@
     return { title: 'KEYBINDS', info: 'LAYER ' + upper(layer && layer.name), msg: cfg.bgInput ? '' : 'CONTROLLERS WORK ONLY WHILE THE GAME HAS FOCUS', L: groups.slice(0, 5), R: [...groups.slice(5), ...tools] };
   };
 
+  // What a function is bound to, and a button that opens its binds, for LAYOUTS and MODES.
+  const boundTo = (m, id) => {
+    const cfg = m.live.list('keys'), b = cfg && KG.layerView(cfg.binds, m.live.host.ownLayer(cfg)).find(x => x.id === id);
+    return b ? [b.key ? KM.displayName(b.key) : '', ...(b.joy || []).map(KG.sourceText)].filter(Boolean).join('  ') : '';
+  };
+  const keyAct = (m, t, id, dis) => ({ t: 'KEY', s: dis ? '' : boundTo(m, id) || '—', fold: true, dis, go: () => m.d.openWin('key', { id: 'sec', t: 'KEY FOR ' + t, only: [id] }) });
+
   // ── Layouts and this MFD ────────────────────────────────────────────────────────────────
   const SIDE = { t: 'TOP', l: 'LEFT', r: 'RIGHT', b: 'BOTTOM' };
-  NEEDS.lyt = ['layouts', 'keys'];
+  const SLOTS = 5;   // how many layouts can have a key
+  NEEDS.lyt = ['layouts', 'keys', 'soi'];
   P.lyt = (s, m) => {
     const l = top(s), H = m.live.host, all = m.live.list('layouts');
     if (l && l.id === 'name') return nameLevel(s, m, l);
@@ -153,13 +161,63 @@
       return { title: 'DISPLAY STYLE', msg: i ? 'THE FRAME\'S BUTTONS DON\'T WORK THERE' : '', lines: [{ t: 'COUGAR', d: 'For a screen behind a frame. In use now.', lamp: true }, { t: 'CLASSIC', d: 'Needs a mouse or a touchscreen.', lamp: false }, { t: 'F-35', d: 'Needs a mouse or a touchscreen.', lamp: false }], acts: id ? [{ t: 'SWITCH', hold: true, go: () => H.setStyle(id) }] : [] };
     }
     if (!all) return reading('LAYOUTS');
-    const mine = all.layouts.filter(x => x.shell === 'cougar'), i = picked(s, mine.length + 3), a = mine[i], keys = (m.live.list('keys') || {}).binds || [], keyOf = n => { const b = keys.find(x => x.id === 'layout-preset-' + (n + 1)); return b && b.key ? KM.displayName(b.key) : ''; };
+    const mine = all.layouts.filter(x => x.shell === 'cougar'), slot = n => 'layout-preset-' + (n + 1);
+    // Opened with the SAVE LAYOUT or LOAD LAYOUT key: the row to start on.
+    if (s.want) { s.sel.lv0 = s.want === 'save' ? mine.length : 0; s.want = null; }
+    const i = picked(s, mine.length + 4), a = mine[i];
+    const off = (m.live.list('soi') || {}).excluded, parts = m.d.shell.split ? ['TOP', 'BOTTOM'] : ['FULL VIEW'], inSoi = n => !off.includes(n);
+    const turn = n => { const on = !inSoi(n); if (on) off.splice(off.indexOf(n), 1); else off.push(n); H.include(n, on); };
     const about = x => { try { const d = JSON.parse(x.data), n = (d.views || []).length; return d.pages.slice(0, d.splitMode ? 2 : 1).map(id => m.d.shell.nameOf(id)).join(' over ') + (n ? ', ' + count(n, 'saved view') : ''); } catch (e) { return ''; } };
     return {
       title: 'LAYOUTS', info: H.profile(),
-      lines: [...mine.map((x, n) => ({ t: upper(x.name), d: about(x), r: keyOf(n), rc: 'a' })), { t: 'NEW LAYOUT', d: 'Saves what this MFD shows now, and its PIN views, under a name.' }, { t: 'THIS MFD', d: 'profile, frame, buttons, brightness', open: () => m.open('lyt', { id: 'mfd' }) }, { t: 'DISPLAY STYLE', d: 'COUGAR', open: () => m.open('lyt', { id: 'sty' }) }],
-      acts: a ? [{ t: 'LOAD', go: () => H.layout('load', a) }, { t: 'SAVE OVER', hold: true, go: () => { H.layout('update', a); m.say(upper(a.name) + ' UPDATED'); } }, { t: 'RENAME', fold: true, go: () => rename(m, 'NAME THIS LAYOUT', a.name, v => H.layout('rename', a, v)) }, { t: 'DELETE', hold: true, go: () => H.layout('remove', a) }]
-        : i === mine.length ? [{ t: 'SAVE', fold: true, go: () => rename(m, 'NAME THIS LAYOUT', 'LAYOUT ' + (mine.length + 1), v => { H.layout('save', null, v); m.say(v + ' SAVED'); }) }] : [],
+      lines: [...mine.map((x, n) => ({ t: upper(x.name), d: about(x), r: n < SLOTS ? boundTo(m, slot(n)) : '', rc: 'a' })), { t: 'NEW LAYOUT', d: 'Saves what this MFD shows now, and its PIN views, under a name.' },
+        { t: 'SOI', r: off ? parts.filter((_, n) => inSoi(n)).join(', ') || 'OFF' : '', rc: 'a', d: 'Where the SOI keys can go in this window. Saved with a layout.' }, { t: 'THIS MFD', d: 'profile, frame, buttons, brightness', open: () => m.open('lyt', { id: 'mfd' }) }, { t: 'DISPLAY STYLE', d: 'COUGAR', open: () => m.open('lyt', { id: 'sty' }) }],
+      acts: a ? [{ t: 'LOAD', go: () => H.layout('load', a) }, { t: 'SAVE OVER', hold: true, go: () => { H.layout('update', a); m.say(upper(a.name) + ' UPDATED'); } }, { t: 'RENAME', fold: true, go: () => rename(m, 'NAME THIS LAYOUT', a.name, v => H.layout('rename', a, v)) }, keyAct(m, upper(a.name), slot(i), i < SLOTS ? '' : `ONLY THE FIRST ${SLOTS} LAYOUTS CAN HAVE A KEY`), { t: 'DELETE', hold: true, go: () => H.layout('remove', a) }]
+        : i === mine.length ? [{ t: 'SAVE', fold: true, go: () => rename(m, 'NAME THIS LAYOUT', 'LAYOUT ' + (mine.length + 1), v => { H.layout('save', null, v); m.say(v + ' SAVED'); }) }]
+        : i === mine.length + 1 && off ? parts.map((t, n) => ({ t, on: inSoi(n), s: inSoi(n) ? 'included' : 'left out', go: () => turn(n) })) : [],
+    };
+  };
+
+  // ── Master modes ────────────────────────────────────────────────────────────────────────
+  // One press sets up every screen, the filters and the combat mode (docs/master-mode.md). A mode names a
+  // layout for each screen, and here that can be chosen for the COUGAR windows: the connected ones, and the
+  // profiles of this browser.
+  const COMBAT = [['', 'AS IS'], ['all', 'ALL'], ['aa', 'A/A'], ['ag', 'A/G']];
+  NEEDS.modes = ['layouts', 'keys', 'hudPresets', 'tgtPresets'];
+  P.modes = (s, m) => {
+    const l = top(s), H = m.live.host, st = m.live.get('master-mode-push').data, lib = m.live.list('layouts');
+    if (l && l.id === 'name') return nameLevel(s, m, l);
+    if (!st || !(st.modes || []).length || !lib) return reading('MASTER MODES');
+    const me = H.screenName(), lay = id => { const x = lib.layouts.find(y => y.id === id); return x ? upper(x.name) : 'DELETED'; }, wrong = id => !!id && !lib.layouts.some(y => y.id === id && y.shell === 'cougar'), word = v => COMBAT.find(x => x[0] === v)[1];
+    // Shows at once. The game's answer replaces it.
+    const save = (n, x) => { st.modes[n] = x; m.live.send('master-mode.save', { index: n + 1, wname: x.name, text: JSON.stringify({ screens: x.screens, hud: x.hud, tgt: x.tgt, combat: x.combat }) }); };
+    const named = (n, title, was, go) => rename(m, title, was, v => { const name = H.cleanName(v, 24); if (name) go(name); else m.say('THE NAME IS EMPTY'); });
+    if (l && l.id === 'edit') {
+      const x = st.modes[l.n];
+      if (!x || !x.name) { s.lv.pop(); return P.modes(s, m); }   // cleared on another screen
+      const set = change => save(l.n, Object.assign({}, x, change)), value = (now, list, go) => ({ acts: choices(now, list, go), tr: cycle('VALUE', now, list.map(v => v[0]), go) });
+      const mine = [['', 'AS IS'], ...lib.layouts.filter(y => y.shell === 'cougar').map(y => [y.id, upper(y.name)])], screens = (m.live.get('screens-push').data || {}).screens || [], on = screens.map(y => y.name);
+      const own = [...new Set([me, ...H.profiles().map(H.screenName), ...screens.filter(y => y.view === 'cougar').map(y => y.name)])], others = [...new Set([...Object.keys(x.screens), ...on])].filter(n => !own.includes(n));
+      const pick = n => { const now = x.screens[n] || ''; return value(now, mine, id => { const to = Object.assign({}, x.screens); if (id) to[n] = id; else delete to[n]; set({ screens: to }); }); };
+      const where = n => n === me ? 'this screen' : on.includes(n) ? 'connected' : 'not connected', shows = n => ({ r: x.screens[n] ? lay(x.screens[n]) : 'AS IS', rc: x.screens[n] ? 'a' : 'n' });
+      const slots = list => { const d = m.live.list(list); return [[0, 'AS IS'], ...((d && d.presets) || []).filter(p => p.hasData).map(p => [p.index, upper(p.name) || 'PRESET ' + p.index])]; };
+      const preset = (t, k, list) => { const all = slots(list), v = all.find(p => p[0] === x[k]); return { t, r: v ? v[1] : 'PRESET ' + x[k] + ', EMPTY', rc: x[k] ? 'a' : 'n', ...value(x[k], all, n => set({ [k]: n })) }; };
+      const rows = [
+        ...own.map(n => ({ t: n, ...shows(n), d: wrong(x.screens[n]) ? 'This layout can\'t be loaded here: it was deleted, or saved in CLASSIC or the F-35.' : `The layout for ${where(n)}. AS IS leaves it alone.`, dc: wrong(x.screens[n]) ? 'a' : 'n', ...pick(n) })),
+        preset('HUD FILTERS', 'hud', 'hudPresets'), preset('TARGET FILTERS', 'tgt', 'tgtPresets'),
+        { t: 'COMBAT MODE', r: word(x.combat), rc: x.combat ? 'a' : 'n', ...value(x.combat, COMBAT, v => set({ combat: v })) },
+        ...others.map(n => ({ t: n, ...shows(n), dim: true, d: `Another screen, ${where(n)}. The LYT page of CLASSIC or the F-35 sets its layout.` })),
+      ], r = rows[picked(s, rows.length)];
+      return { title: x.name, info: 'THIS SCREEN IS ' + me, lines: rows, acts: r.acts || [], tr: r.tr };
+    }
+    const about = x => [x.screens[me] ? lay(x.screens[me]) : '', count(Object.keys(x.screens).length, 'screen'), x.hud ? 'HUD ' + x.hud : '', x.tgt ? 'targets ' + x.tgt : '', x.combat ? word(x.combat) : ''].filter(Boolean).join(', ');
+    const n = picked(s, st.modes.length), x = st.modes[n], edit = () => m.open('modes', { id: 'edit', n });
+    return {
+      title: 'MASTER MODES', info: 'THIS SCREEN IS ' + me,
+      lines: st.modes.map((y, i) => ({ t: y.name || 'EMPTY', d: y.name ? about(y) : 'mode ' + (i + 1), r: boundTo(m, 'master-mode-' + (i + 1)), rc: 'a', lamp: st.active === i + 1, dim: !y.name })),
+      acts: x.name ? [{ t: 'APPLY', go: () => { m.live.send('master-mode.load', { index: n + 1 }); m.say(x.name + ' APPLIED'); } }, { t: 'CHANGE', fold: true, go: edit },
+        { t: 'RENAME', fold: true, go: () => named(n, 'NAME THIS MODE', x.name, name => save(n, Object.assign({}, x, { name }))) }, keyAct(m, x.name, 'master-mode-' + (n + 1)), { t: 'CLEAR', hold: true, go: () => { m.live.send('master-mode.clear', { index: n + 1 }); m.say(x.name + ' CLEARED'); } }]
+        : [{ t: 'CREATE', fold: true, go: () => named(n, 'NAME THE NEW MODE', 'MODE' + (n + 1), name => { save(n, { name, screens: {}, hud: 0, tgt: 0, combat: '' }); edit(); }) }],
     };
   };
 
@@ -192,7 +250,10 @@
     { t: 'CONTACT RATE', r: c.contactHz + ' HZ', rc: 'a', d: 'How often contacts update on MAP, FCR, HSD, and TAC.', acts: choices(c.contactHz, [1, 2, 4, 6, 10], hz => { c.contactHz = hz; set('contact', { hz }); }) },
     { t: 'CALLSIGN COLORS', ...word(c.mapCallsignColors !== false), d: 'Color pilots who share your callsign or flight.', acts: onOff(c.mapCallsignColors !== false, on => { c.mapCallsignColors = on; set('mapCallsignColors', toggle(on)); }) },
     { t: 'PLAYER NAMES', ...word(!!c.mapShowPlayerNames), d: 'Label every aircraft flown by a player.', acts: onOff(!!c.mapShowPlayerNames, on => { c.mapShowPlayerNames = on; set('mapShowPlayerNames', toggle(on)); }) },
-  ], { fast: { hz: 10 }, contact: { hz: 4 }, mapCallsignColors: toggle(true), mapShowPlayerNames: toggle(false) });
+    { t: 'CONTACT OPACITY', r: (c.mapContactOpacity || 100) + '%', rc: 'a', d: 'How solid the contacts on MAP are.', acts: choices(c.mapContactOpacity || 100, [50, 60, 70, 80, 90, 100].map(v => [v, v + '%']), v => { c.mapContactOpacity = v; set('mapContactOpacity', { index: v }); }) },
+    { t: 'FILTERED CONTACTS', r: upper(c.mapFilteredContacts || 'game'), rc: 'a', d: 'How MAP draws what the target filters leave out. GAME looks like the map in the game.', acts: choices(c.mapFilteredContacts || 'game', ['dark', 'game', 'bright'].map(v => [v, upper(v)]), v => { c.mapFilteredContacts = v; set('mapFilteredContacts', { wname: v }); }) },
+    { t: 'BLEND OVERLAPS', ...word(!!c.mapBlendOverlaps), d: 'Contacts on top of each other add up to a brighter one.', acts: onOff(!!c.mapBlendOverlaps, on => { c.mapBlendOverlaps = on; set('mapBlendOverlaps', toggle(on)); }) },
+  ], { fast: { hz: 10 }, contact: { hz: 4 }, mapCallsignColors: toggle(true), mapShowPlayerNames: toggle(false), mapContactOpacity: { index: 100 }, mapFilteredContacts: { wname: 'game' }, mapBlendOverlaps: toggle(false) });
   const LEVEL = { native: 'LOW', low: 'LOW', mid: 'MID', high: 'HIGH' };
   const TGP_LOOK = [['tgpBrightness', 'BRIGHTNESS'], ['tgpContrast', 'CONTRAST']];
   const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%';
